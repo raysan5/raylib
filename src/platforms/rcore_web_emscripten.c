@@ -1149,6 +1149,15 @@ void PollInputEvents(void)
     // Register previous touch states
     for (int i = 0; i < MAX_TOUCH_POINTS; i++) CORE.Input.Touch.previousTouchState[i] = CORE.Input.Touch.currentTouchState[i];
 
+    // Register previous touch positions
+    for (int i = 0; i < MAX_TOUCH_POINTS; i++) CORE.Input.Touch.previousPosition[i] = CORE.Input.Touch.currentPosition[i];
+
+    // Touch points moved last frame are still down, MOVE is set again on new movement
+    for (int i = 0; i < MAX_TOUCH_POINTS; i++)
+    {
+        if (CORE.Input.Touch.currentTouchState[i] == 2) CORE.Input.Touch.currentTouchState[i] = 1; // ACTION: DOWN
+    }
+
     // Reset touch positions
     // TODO: It resets on target platform the mouse position and not filled again until a move-event,
     // so, if mouse is not moved it returns a (0, 0) position... this behaviour should be reviewed!
@@ -1744,6 +1753,9 @@ static EM_BOOL EmscriptenTouchCallback(int eventType, const EmscriptenTouchEvent
 
         if (eventType == EMSCRIPTEN_EVENT_TOUCHSTART) CORE.Input.Touch.currentTouchState[i] = 1;
         else if (eventType == EMSCRIPTEN_EVENT_TOUCHEND) CORE.Input.Touch.currentTouchState[i] = 0;
+        else if ((eventType == EMSCRIPTEN_EVENT_TOUCHMOVE) && (CORE.Input.Touch.currentTouchState[i] != 0) &&
+            (Vector2Distance(CORE.Input.Touch.currentPosition[i], CORE.Input.Touch.previousPosition[i]) > 3.0f))
+            CORE.Input.Touch.currentTouchState[i] = 2; // ACTION: MOVE
     }
 
     // Update mouse position if a single touch is detected

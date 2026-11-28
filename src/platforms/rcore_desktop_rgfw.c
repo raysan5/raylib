@@ -696,6 +696,10 @@ static void RGFW_cb_mouserawmotionfunc(const RGFW_event *e)
 
     // simulate touch with the mouse
     CORE.Input.Touch.currentPosition[0] = CORE.Input.Mouse.currentPosition;
+    // NOTE: Movement is only registered while touch point is down, so it never overrides a release
+    if ((CORE.Input.Touch.currentTouchState[0] != 0) &&
+        (Vector2Distance(CORE.Input.Touch.currentPosition[0], CORE.Input.Touch.previousPosition[0]) > 3.0f))
+        CORE.Input.Touch.currentTouchState[0] = 2; // ACTION: MOVE
     RemapMouseToTouch(2);
 }
 static void RGFW_cb_mousemotionfunc(const RGFW_event *e)
@@ -724,6 +728,10 @@ static void RGFW_cb_mousemotionfunc(const RGFW_event *e)
 
     // simulate touch with the mouse
     CORE.Input.Touch.currentPosition[0] = CORE.Input.Mouse.currentPosition;
+    // NOTE: Movement is only registered while touch point is down, so it never overrides a release
+    if ((CORE.Input.Touch.currentTouchState[0] != 0) &&
+        (Vector2Distance(CORE.Input.Touch.currentPosition[0], CORE.Input.Touch.previousPosition[0]) > 3.0f))
+        CORE.Input.Touch.currentTouchState[0] = 2; // ACTION: MOVE
     RemapMouseToTouch(2);
 }
 static void RGFW_cb_keyfunc(const RGFW_keyEvent* e)
@@ -1577,6 +1585,15 @@ void PollInputEvents(void)
 
     // Register previous touch states
     for (int i = 0; i < MAX_TOUCH_POINTS; i++) CORE.Input.Touch.previousTouchState[i] = CORE.Input.Touch.currentTouchState[i];
+
+    // Register previous touch positions
+    for (int i = 0; i < MAX_TOUCH_POINTS; i++) CORE.Input.Touch.previousPosition[i] = CORE.Input.Touch.currentPosition[i];
+
+    // Touch points moved last frame are still down, MOVE is set again on new movement
+    for (int i = 0; i < MAX_TOUCH_POINTS; i++)
+    {
+        if (CORE.Input.Touch.currentTouchState[i] == 2) CORE.Input.Touch.currentTouchState[i] = 1; // ACTION: DOWN
+    }
 
     // Map touch position to mouse position for convenience
     CORE.Input.Touch.currentPosition[0] = CORE.Input.Mouse.currentPosition;

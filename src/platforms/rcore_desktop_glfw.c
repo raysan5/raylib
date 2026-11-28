@@ -1345,6 +1345,9 @@ void PollInputEvents(void)
     // Register previous touch states
     for (int i = 0; i < MAX_TOUCH_POINTS; i++) CORE.Input.Touch.previousTouchState[i] = CORE.Input.Touch.currentTouchState[i];
 
+    // Touch point moved last frame is still down, MOVE is set again on new movement
+    if (CORE.Input.Touch.currentTouchState[0] == 2) CORE.Input.Touch.currentTouchState[0] = 1; // ACTION: DOWN
+
     // Register previous touch positions and reset
     for (int i = 0; i < MAX_TOUCH_POINTS; i++)
     {
@@ -2207,8 +2210,10 @@ static void MouseCursorPosCallback(GLFWwindow *window, double x, double y)
     CORE.Input.Mouse.currentPosition.y = (float)y;
 
     // Register current touch position and movement action
+    // NOTE: Movement is only registered while touch point is down, so it never overrides a release
     CORE.Input.Touch.currentPosition[0] = CORE.Input.Mouse.currentPosition;
-    if (Vector2Distance(CORE.Input.Touch.currentPosition[0], CORE.Input.Touch.previousPosition[0]) > 3.0f)
+    if ((CORE.Input.Touch.currentTouchState[0] != 0) &&
+        (Vector2Distance(CORE.Input.Touch.currentPosition[0], CORE.Input.Touch.previousPosition[0]) > 3.0f))
         CORE.Input.Touch.currentTouchState[0] = 2; // ACTION: MOVE
 }
 

@@ -1133,8 +1133,12 @@ void PollInputEvents(void)
     // Register gamepads buttons events
     PollGamepadEvents();
 
-    // Register previous touch states
-    for (int i = 0; i < MAX_TOUCH_POINTS; i++) CORE.Input.Touch.previousTouchState[i] = CORE.Input.Touch.currentTouchState[i];
+    // Register previous touch states and positions
+    for (int i = 0; i < MAX_TOUCH_POINTS; i++)
+    {
+        CORE.Input.Touch.previousTouchState[i] = CORE.Input.Touch.currentTouchState[i];
+        CORE.Input.Touch.previousPosition[i] = CORE.Input.Touch.currentPosition[i];
+    }
 
     // Map touch position to mouse position for convenience
     // NOTE: For DRM touchscreen devices, this mapping is disabled to avoid false touch detection
@@ -1142,6 +1146,12 @@ void PollInputEvents(void)
 
     // Handle the mouse/touch/gestures events
     PollMouseEvents();
+
+    // Register touch point 0 movement action
+    // NOTE: Movement is only registered while touch point is down, so it never overrides a release
+    if ((CORE.Input.Touch.currentTouchState[0] != 0) &&
+        (Vector2Distance(CORE.Input.Touch.currentPosition[0], CORE.Input.Touch.previousPosition[0]) > 3.0f))
+        CORE.Input.Touch.currentTouchState[0] = 2; // ACTION: MOVE
 }
 
 //----------------------------------------------------------------------------------
