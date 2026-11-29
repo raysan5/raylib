@@ -111,6 +111,7 @@ This is a set of recommendations and guidelines for binding authors, meant to he
 | [raylib-vapi](https://github.com/lxmcf/raylib-vapi)                                      | **6.0**          | [Vala](https://vala.dev)                                                | Zlib                 |
 | [raylib-wave](https://github.com/wavefnd/raylib-wave)                                    | **auto**         | [Wave](http://wave-lang.dev)                                            | Zlib                 |
 | [raylib-wren](https://github.com/TSnake41/raylib-wren)                                   | 4.5              | [Wren](http://wren.io)                                                  | ISC                  |
+| [raylib-xtalk](https://github.com/OXTBox/raylib-xtalk)                                   | **6.2**          | [xTalk](https://en.wikipedia.org/wiki/HyperTalk)                        | GPL-3.0              |
 | [raylib-zig](https://github.com/raylib-zig/raylib-zig)                                   | **6.0**          | [Zig](https://ziglang.org)                                              | MIT                  |
 | [raylib.zig](https://github.com/ryupold/raylib.zig)                                      | 5.1-dev          | [Zig](https://ziglang.org)                                              | MIT                  |
 | [raylib-zig-bindings](https://github.com/L-Briand/raylib-zig-bindings)                   | 5.0              | [Zig](https://ziglang.org)                                              | Zlib                 |
