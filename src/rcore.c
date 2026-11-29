@@ -920,6 +920,7 @@ void EndDrawing(void)
     PollInputEvents(); // Poll user events (before next frame update)
     
 #if SUPPORT_GESTURES_SYSTEM
+    // WARNING: Below checks run per-frame basis while ProcessGestureEvent() only runs on event detected (up/down/move)
     // If a previous swipe gesture was detected, just reset it
     if ((GESTURES.current == GESTURE_SWIPE_RIGHT) || 
         (GESTURES.current == GESTURE_SWIPE_UP) || 
