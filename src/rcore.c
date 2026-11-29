@@ -311,6 +311,7 @@ typedef struct CoreData {
         Size previousScreen;                // Screen previous width and height (required on fullscreen/borderless-windowed toggle)
         Point previousPosition;             // Window previous position (required on fullscreen/borderless-windowed toggle)
         Size render;                        // Screen framebuffer width and height
+        Size previousRender;                // Screen framebuffer size at the end of the previous frame
         Point renderOffset;                 // Screen framebuffer render offset (Not required anymore?)
         Size currentFbo;                    // Current framebuffer render width and height (depends on active render texture)
         Size screenMin;                     // Screen minimum width and height (for resizable window)
@@ -674,6 +675,9 @@ void InitWindow(int width, int height, const char *title)
         CORE.Window.render.width = CORE.Window.screen.width;
         CORE.Window.render.height = CORE.Window.screen.height;
     }
+
+    // Initialize resize tracking so the first frame is not reported as a resize
+    CORE.Window.previousRender = CORE.Window.render;
     //--------------------------------------------------------------
 
     // Initialize rlgl default data (buffers and shaders)
@@ -918,7 +922,16 @@ void EndDrawing(void)
 #endif
 
     PollInputEvents(); // Poll user events (before next frame update)
-    
+
+    // A programmatic resize (SetWindowSize(), MaximizeWindow(), ...) can update the
+    // framebuffer size before PollInputEvents() clears resizedLastFrame on some
+    // platforms. Detect the change at core level so IsWindowResized() reports a
+    // resize for exactly one frame on every backend.
+    if ((CORE.Window.render.width != CORE.Window.previousRender.width) ||
+        (CORE.Window.render.height != CORE.Window.previousRender.height)) CORE.Window.resizedLastFrame = true;
+
+    CORE.Window.previousRender = CORE.Window.render;
+
 #if SUPPORT_GESTURES_SYSTEM
     // WARNING: Below checks run per-frame basis while ProcessGestureEvent() only runs on event detected (up/down/move)
     // If a previous swipe gesture was detected, just reset it
