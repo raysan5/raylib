@@ -1604,8 +1604,9 @@ Image ImageTextEx(Font font, const char *text, float fontSize, float spacing, Co
         float scaleFactor = fontSize/(float)font.baseSize;
         TRACELOG(LOG_INFO, "IMAGE: Text scaled by factor: %f", scaleFactor);
 
-        // Using nearest-neighbor scaling algorithm for default font
-        // TODO: Support other scaling mechanism, use flag?
+        // NOTE: Using nearest-neighbor scaling algorithm for default font
+        // and bicubic scaling (better results) for other fonts, provided by stb_image_resize
+        // TODO: Support configurable scaling mechanism, use flag?
         if (font.texture.id == GetFontDefault().texture.id) ImageResizeNN(&imText, (int)(imText.width*scaleFactor), (int)(imText.height*scaleFactor));
         else ImageResize(&imText, (int)(imText.width*scaleFactor), (int)(imText.height*scaleFactor));
     }
@@ -3580,7 +3581,7 @@ void ImageDrawLine(Image *dst, int startPosX, int startPosY, int endPosX, int en
 		// Init j with 0.5 in 16-bit fixed point (1 << 15) for better rounding.
         for (int i = 0, j = (1 << 15); i != endVal; i += sgnInc, j += decInc)
         {
-            // Calculate pixel position and draw it
+            // NOTE: Let pixel drawing manage format conversion
             ImageDrawPixel(dst, startPosX + (j >> 16), startPosY + i, color);
         }
     }
@@ -3589,7 +3590,7 @@ void ImageDrawLine(Image *dst, int startPosX, int startPosY, int endPosX, int en
         // If line is more horizontal, iterate over x-axis
         for (int i = 0, j = (1 << 15); i != endVal; i += sgnInc, j += decInc)
         {
-            // Calculate pixel position and draw it
+            // NOTE: Let pixel drawing manage format conversion
             ImageDrawPixel(dst, startPosX + i, startPosY + (j >> 16), color);
         }
     }
@@ -3624,41 +3625,27 @@ void ImageDrawLineEx(Image *dst, Vector2 start, Vector2 end, int thick, Color co
     // Determine if the line is more horizontal or vertical
     if ((dx != 0) && (abs(dy/dx) < 1))
     {
-        // Line is more horizontal
-
-        // How many additional lines to draw
-        int wy = thick - 1;
+        // NOTE: Line is more horizontal
+        
+        int wy = thick - 1; // Additional lines to draw count
 
         // Draw the main line and lower half
-        for (int i = 0; i <= ((wy+1)/2); i++)
-        {
-            ImageDrawLine(dst, x1, y1 + i, x2, y2 + i, color);
-        }
+        for (int i = 0; i <= ((wy + 1)/2); i++) ImageDrawLine(dst, x1, y1 + i, x2, y2 + i, color);
 
         // Draw the upper half
-        for (int i = 1; i <= (wy/2); i++)
-        {
-            ImageDrawLine(dst, x1, y1 - i, x2, y2 - i, color);
-        }
+        for (int i = 1; i <= (wy/2); i++) ImageDrawLine(dst, x1, y1 - i, x2, y2 - i, color);
     }
     else if (dy != 0)
     {
-        // Line is more vertical or perfectly horizontal
+        // NOTE: Line is more vertical or perfectly horizontal
 
-        // How many additional lines to draw
-        int wx = thick - 1;
+        int wx = thick - 1; // Additional lines to draw count
 
-        //Draw the main line and right half
-        for (int i = 0; i <= ((wx+1)/2); i++)
-        {
-            ImageDrawLine(dst, x1 + i, y1, x2 + i, y2, color);
-        }
+        // Draw the main line and right half
+        for (int i = 0; i <= ((wx + 1)/2); i++) ImageDrawLine(dst, x1 + i, y1, x2 + i, y2, color);
 
         // Draw the left half
-        for (int i = 1; i <= (wx/2); i++)
-        {
-            ImageDrawLine(dst, x1 - i, y1, x2 - i, y2, color);
-        }
+        for (int i = 1; i <= (wx/2); i++) ImageDrawLine(dst, x1 - i, y1, x2 - i, y2, color);
     }
 }
 
@@ -3723,7 +3710,11 @@ void ImageDrawTriangle(Image *dst, Vector2 v1, Vector2 v2, Vector2 v3, Color col
         {
             // Check if the pixel is inside the triangle using barycentric coordinates
             // If it is, the pixel can be drawn with the given color
-            if ((w1 | w2 | w3) >= 0) ImageDrawPixel(dst, x, y, color);
+            if ((w1 | w2 | w3) >= 0) 
+            {
+                // NOTE: Let pixel drawing manage format conversion
+                ImageDrawPixel(dst, x, y, color);
+            }
 
             // Increment the barycentric coordinates for the next pixel
             w1 += w1XStep;
@@ -3806,7 +3797,7 @@ void ImageDrawTriangleGradient(Image *dst, Vector2 v1, Vector2 v2, Vector2 v3, C
                 finalColor.b = (c1.b*aW1 + c2.b*aW2 + c3.b*aW3)/255;
                 finalColor.a = (c1.a*aW1 + c2.a*aW2 + c3.a*aW3)/255;
 
-                // Draw the pixel with the interpolated color
+                // NOTE: Let pixel drawing manage format conversion
                 ImageDrawPixel(dst, x, y, finalColor);
             }
 
@@ -3893,7 +3884,7 @@ void ImageDrawRectangleRec(Image *dst, Rectangle rec, Color color)
 
     int bytesPerPixel = GetPixelDataSize(1, 1, dst->format);
 
-    // Fill in the first pixel of the first row based on image format
+    // NOTE: Let pixel drawing manage format conversion
     ImageDrawPixel(dst, sx, sy, color);
 
     int bytesOffset = ((sy*dst->width) + sx)*bytesPerPixel;
@@ -3988,7 +3979,7 @@ void ImageDrawRectanglePro(Image *dst, Rectangle rec, Vector2 origin, float rota
             if ((localX >= -origin.x) && (localX < (rec.width - origin.x)) &&
                 (localY >= -origin.y) && (localY < (rec.height - origin.y)))
             {
-                // NOTE: Pixel format conversion managed by function
+                // NOTE: Let pixel drawing manage format conversion
                 ImageDrawPixel(dst, x, y, color);
             }
         }
@@ -4056,7 +4047,7 @@ void ImageDrawRectangleGradientEx(Image *dst, Rectangle rec, Color col1, Color c
                 (unsigned char)(col1.a*w1 + col2.a*w2 + col3.a*w3 + col4.a*w4)
             };
 
-            // Using ImageDrawPixel() to let it manage color format conversion
+            // NOTE: Let pixel drawing manage format conversion
             ImageDrawPixel(dst, x, y, color);
         }
     }
@@ -4101,6 +4092,7 @@ void ImageDrawCircleLines(Image *dst, int centerX, int centerY, int radius, Colo
 
     while (y >= x)
     {
+        // NOTE: Let pixel drawing manage format conversion
         ImageDrawPixel(dst, centerX + x, centerY + y, color);
         ImageDrawPixel(dst, centerX - x, centerY + y, color);
         ImageDrawPixel(dst, centerX + x, centerY - y, color);
@@ -4170,7 +4162,7 @@ void ImageDrawCircleGradient(Image *dst, Vector2 center, float radius, Color inn
                 (unsigned char)(inner.a + (outer.a - inner.a)*t)
             };
 
-            // NOTE: Pixel format conversion managed by function
+            // NOTE: Let pixel drawing manage format conversion
             ImageDrawPixel(dst, x, y, color);
         }
     }
@@ -4181,11 +4173,12 @@ void ImageDrawImage(Image *dst, Image src, int posX, int posY, Color tint)
 {
     Rectangle srcRec = { 0.0f, 0.0f, (float)src.width, (float)src.height };
     Rectangle dstRec = { (float)posX, (float)posY, srcRec.width, srcRec.height };
+
     ImageDrawImagePro(dst, src, srcRec, dstRec, (Vector2){ 0 }, 0.0f, tint);
 }
 
 // Draw an image with scaling and rotation within an image
-// NOTE: Rotation applied from top-left corner origin
+// NOTE: Rotation applied from top-left corner as origin (same as DrawTexturEx())
 void ImageDrawImageEx(Image *dst, Image src, Vector2 position, float rotation, float scale, Color tint)
 {
     // Security checks to avoid program crash
@@ -4265,6 +4258,7 @@ void ImageDrawImageEx(Image *dst, Image src, Vector2 position, float rotation, f
             // same as ImageDrawImagePro(), required to draw on transparent images
             Color dstColor = GetImageColor(*dst, x, y);
 
+            // NOTE: Let pixel drawing manage format conversion
             ImageDrawPixel(dst, x, y, ColorAlphaBlend(dstColor, srcColor, tint));
         }
     }
@@ -4274,6 +4268,7 @@ void ImageDrawImageEx(Image *dst, Image src, Vector2 position, float rotation, f
 void ImageDrawImageRec(Image *dst, Image src, Rectangle srcRec, Vector2 position, Color tint)
 {
     Rectangle dstRec = { position.x, position.y, srcRec.width, srcRec.height };
+
     ImageDrawImagePro(dst, src, srcRec, dstRec, (Vector2){ 0 }, 0.0f, tint);
 }
 
@@ -4430,6 +4425,7 @@ void ImageDrawImagePro(Image *dst, Image src, Rectangle srcRec, Rectangle dstRec
 }
 
 // Draw text (default font) within an image (destination)
+// WARNING: Requires module: rtext
 void ImageDrawText(Image *dst, const char *text, int posX, int posY, int fontSize, Color color)
 {
 #if SUPPORT_MODULE_RTEXT
@@ -4437,7 +4433,7 @@ void ImageDrawText(Image *dst, const char *text, int posX, int posY, int fontSiz
     if (GetFontDefault().texture.id == 0) LoadFontDefault();
 
     Vector2 position = { (float)posX, (float)posY };
-    ImageDrawTextEx(dst, GetFontDefault(), text, position, (float)fontSize, 1.0f, color);   // WARNING: Module required: rtext
+    ImageDrawTextEx(dst, GetFontDefault(), text, position, (float)fontSize, 1.0f, color);
 #else
     TRACELOG(LOG_WARNING, "IMAGE: ImageDrawText() requires module: rtext");
 #endif
@@ -4446,20 +4442,20 @@ void ImageDrawText(Image *dst, const char *text, int posX, int posY, int fontSiz
 // Draw text (custom sprite font) within an image (destination)
 void ImageDrawTextEx(Image *dst, Font font, const char *text, Vector2 position, float fontSize, float spacing, Color tint)
 {
-    Image imText = ImageTextEx(font, text, fontSize, spacing, tint);
-
-    Rectangle srcRec = { 0.0f, 0.0f, (float)imText.width, (float)imText.height };
-    Rectangle dstRec = { position.x, position.y, (float)imText.width, (float)imText.height };
-
-    ImageDrawImagePro(dst, imText, srcRec, dstRec, (Vector2){ 0 }, 0.0f, WHITE);
-
-    UnloadImage(imText);
+    ImageDrawTextPro(dst, font, text, position, (Vector2){ 0 }, 0.0f, fontSize, spacing, tint);
 }
 
 // Draw text using Font and pro parameters (rotation)
 void ImageDrawTextPro(Image *dst, Font font, const char *text, Vector2 position, Vector2 origin, float rotation, float fontSize, float spacing, Color tint)
 {
-    // TODO: NEW: Implement ImageDrawTextPro()
+    Image imText = ImageTextEx(font, text, fontSize, spacing, tint);
+
+    Rectangle srcRec = { 0.0f, 0.0f, (float)imText.width, (float)imText.height };
+    Rectangle dstRec = { position.x, position.y, (float)imText.width, (float)imText.height };
+
+    ImageDrawImagePro(dst, imText, srcRec, dstRec, origin, rotation, WHITE);
+
+    UnloadImage(imText);
 }
 
 //------------------------------------------------------------------------------------
