@@ -4502,55 +4502,126 @@ Texture2D LoadTextureFromImage(Image image)
 }
 
 // Load cubemap from image, multiple image cubemap layouts supported
+// NOTE: Target layout expected is a CUBEMAP_LAYOUT_LINE_VERTICAL,
+// if provided image does not follow this layout, a new image is generated and loaded
 TextureCubemap LoadTextureCubemap(Image image, int layout)
 {
-    TextureCubemap cubemap = { 0 };
+    TextureCubemap texCubemap = { 0 };
 
     if (layout == CUBEMAP_LAYOUT_AUTO_DETECT) // Try to automatically guess layout type
     {
         // Check image width/height to determine the type of cubemap provided
         if (image.width > image.height)
         {
-            if ((image.width/6) == image.height) { layout = CUBEMAP_LAYOUT_LINE_HORIZONTAL; cubemap.width = image.width/6; }
-            else if ((image.width/4) == (image.height/3)) { layout = CUBEMAP_LAYOUT_CROSS_FOUR_BY_THREE; cubemap.width = image.width/4; }
+            if ((image.width/6) == image.height) { layout = CUBEMAP_LAYOUT_LINE_HORIZONTAL; texCubemap.width = image.width/6; }
+            else if ((image.width/4) == (image.height/3)) { layout = CUBEMAP_LAYOUT_CROSS_FOUR_BY_THREE; texCubemap.width = image.width/4; }
         }
         else if (image.height > image.width)
         {
-            if ((image.height/6) == image.width) { layout = CUBEMAP_LAYOUT_LINE_VERTICAL; cubemap.width = image.height/6; }
-            else if ((image.width/3) == (image.height/4)) { layout = CUBEMAP_LAYOUT_CROSS_THREE_BY_FOUR; cubemap.width = image.width/3; }
+            if ((image.height/6) == image.width) { layout = CUBEMAP_LAYOUT_LINE_VERTICAL; texCubemap.width = image.height/6; }
+            else if ((image.width/3) == (image.height/4)) { layout = CUBEMAP_LAYOUT_CROSS_THREE_BY_FOUR; texCubemap.width = image.width/3; }
+        }
+        else if (image.width == image.height*2)
+        {
+            // NOTE: Considering equirectangular 360º image, usually 2:1 width-to-height aspect ratio
+            layout = CUBEMAP_LAYOUT_PANORAMA; 
+            texCubemap.width = image.width/4;
         }
     }
     else
     {
-        if (layout == CUBEMAP_LAYOUT_LINE_VERTICAL) cubemap.width = image.height/6;
-        if (layout == CUBEMAP_LAYOUT_LINE_HORIZONTAL) cubemap.width = image.width/6;
-        if (layout == CUBEMAP_LAYOUT_CROSS_THREE_BY_FOUR) cubemap.width = image.width/3;
-        if (layout == CUBEMAP_LAYOUT_CROSS_FOUR_BY_THREE) cubemap.width = image.width/4;
+        if (layout == CUBEMAP_LAYOUT_LINE_VERTICAL) texCubemap.width = image.height/6;
+        if (layout == CUBEMAP_LAYOUT_LINE_HORIZONTAL) texCubemap.width = image.width/6;
+        if (layout == CUBEMAP_LAYOUT_CROSS_THREE_BY_FOUR) texCubemap.width = image.width/3;
+        if (layout == CUBEMAP_LAYOUT_CROSS_FOUR_BY_THREE) texCubemap.width = image.width/4;
     }
 
-    cubemap.height = cubemap.width;
+    texCubemap.height = texCubemap.width;
 
     // Layout provided or already auto-detected
     if (layout != CUBEMAP_LAYOUT_AUTO_DETECT)
     {
-        int size = cubemap.width;
+        int size = texCubemap.width;
 
-        Image imFaces = { 0 };                // Vertical column image
-        Rectangle faceRecs[6] = { 0 };      // Face source rectangles
-
-        for (int i = 0; i < 6; i++) faceRecs[i] = (Rectangle){ 0, 0, (float)size, (float)size };
+        Image imFaces = { 0 };              // Vertical column image
 
         if (layout == CUBEMAP_LAYOUT_LINE_VERTICAL)
         {
-            imFaces = ImageCopy(image);       // Image data already follows expected convention
+            imFaces = ImageCopy(image);     // Image data already follows expected convention
         }
-        /*else if (layout == CUBEMAP_LAYOUT_PANORAMA)
+        else if (layout == CUBEMAP_LAYOUT_PANORAMA)
         {
-            // TODO: Implement panorama by converting image to square faces...
-            // REF: https://github.com/denivip/panorama/blob/master/panorama.cpp
-        } */
+            imFaces = GenImageColor(size, size*6, MAGENTA);
+            
+            Image imCopy = ImageCopy(image);
+            ImageFormat(&imCopy, PIXELFORMAT_UNCOMPRESSED_R8G8B8A8);
+            
+            // Generate image faces from equirectangular panorama image
+            for (int face = 0; face < 6; face++)
+            {
+                Image imFace = GenImageColor(size, size, BLACK);
+
+                // Compute face pixel colors from panorama image, reverting the projection
+                for (int y = 0; y < size; y++)
+                {
+                    for (int x = 0; x < size; x++)
+                    {
+                        // Normalized face coordinates
+                        float u = 2.0f*(x + 0.5f)/size - 1.0f;
+                        float v = 2.0f*(y + 0.5f)/size - 1.0f;
+
+                        float dx = 0.0f;
+                        float dy = 0.0f;
+                        float dz = 0.0f;
+
+                        if (face == 0) { dx = 1; dy = -v; dz = -u; }
+                        else if (face == 1) { dx = -1; dy = -v; dz = u; }
+                        else if (face == 2) { dx = u; dy = 1; dz = v; }
+                        else if (face == 3) { dx = u; dy = -1; dz = -v; }
+                        else if (face == 4) { dx = u; dy = -v; dz =  1; }
+                        else if (face == 5) { dx = -u; dy = -v; dz = -1; }
+
+                        float len = sqrtf(dx*dx + dy*dy + dz*dz);
+                        dx /= len; dy /= len; dz /= len;
+
+                        // Direction to equirectangular coordinates
+                        float lon = atan2f(dx, dz);
+                        float lat = asinf(dy);
+
+                        float sx = (lon/(2.0f*PI) + 0.5f)*image.width;
+                        float sy = (0.5f - lat/PI)*image.height;
+
+                        int ix = (int)sx;
+                        int iy = (int)sy;
+
+                        ix = (ix%image.width + image.width)%image.width;
+                        if (iy < 0) iy = 0;
+                        if (iy >= image.height) iy = image.height - 1;
+
+                        // Get source and destination pixel indices
+                        int si = (iy*image.width + ix)*4;
+                        int di = (y*size + x)*4;
+
+                        // Write color data to one face image
+                        // WARNING: Generating face image as RGBA for convenience
+                        ((unsigned char *)imFace.data)[di + 0] = ((unsigned char *)imCopy.data)[si + 0];
+                        ((unsigned char *)imFace.data)[di + 1] = ((unsigned char *)imCopy.data)[si + 1];
+                        ((unsigned char *)imFace.data)[di + 2] = ((unsigned char *)imCopy.data)[si + 2];
+                        ((unsigned char *)imFace.data)[di + 3] = ((unsigned char *)imCopy.data)[si + 3];
+                        
+                        // Draw face over imFaces, following target layout
+                        ImageDrawImage(&imFaces, imFace, 0, face*size, WHITE);
+                        
+                        UnloadImage(imFace);
+                    }
+                }
+            }
+        }
         else
         {
+            Rectangle faceRecs[6] = { 0 };  // Face source rectangles
+            for (int i = 0; i < 6; i++) faceRecs[i] = (Rectangle){ 0, 0, (float)size, (float)size };
+            
             if (layout == CUBEMAP_LAYOUT_LINE_HORIZONTAL) for (int i = 0; i < 6; i++) faceRecs[i].x = (float)size*i;
             else if (layout == CUBEMAP_LAYOUT_CROSS_THREE_BY_FOUR)
             {
@@ -4590,12 +4661,12 @@ TextureCubemap LoadTextureCubemap(Image image, int layout)
 
         // NOTE: Cubemap data is expected to be provided as 6 images in a single data array,
         // one after the other (that's a vertical image), following convention: +X, -X, +Y, -Y, +Z, -Z
-        cubemap.id = rlLoadTextureCubemap(imFaces.data, size, imFaces.format, imFaces.mipmaps);
+        texCubemap.id = rlLoadTextureCubemap(imFaces.data, size, imFaces.format, imFaces.mipmaps);
 
-        if (cubemap.id != 0)
+        if (texCubemap.id != 0)
         {
-            cubemap.format = imFaces.format;
-            cubemap.mipmaps = imFaces.mipmaps;
+            texCubemap.format = imFaces.format;
+            texCubemap.mipmaps = imFaces.mipmaps;
         }
         else TRACELOG(LOG_WARNING, "IMAGE: Failed to load cubemap image");
 
@@ -4603,7 +4674,7 @@ TextureCubemap LoadTextureCubemap(Image image, int layout)
     }
     else TRACELOG(LOG_WARNING, "IMAGE: Failed to detect cubemap image layout");
 
-    return cubemap;
+    return texCubemap;
 }
 
 // Load RGBA texture for rendering (framebuffer)
