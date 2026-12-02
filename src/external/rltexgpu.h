@@ -201,6 +201,9 @@ RLGPUTEXAPI int rl_save_ktx_to_memory(const char *fileName, void *data, int widt
 // Get pixel data size in bytes for certain pixel format
 static int get_pixel_data_size(int width, int height, int format);
 
+// Get data size in bytes for all the mipmap levels of an image
+static int get_mipmaps_data_size(int width, int height, int format, int mipmaps);
+
 // Get OpenGL internal formats and data type from rlGpuTexPixelFormat
 void get_gl_texture_formats(int format, unsigned int *gl_internal_format, unsigned int *gl_format, unsigned int *gl_type);
 
@@ -212,7 +215,6 @@ void get_gl_texture_formats(int format, unsigned int *gl_internal_format, unsign
 void *rl_load_dds_from_memory(const unsigned char *file_data, unsigned int file_size, int *width, int *height, int *format, int *mips)
 {
     void *image_data = RLTEXGPU_NULL;  // Image data pointer
-    int image_pixel_size = 0;           // Image pixel size
 
     unsigned char *file_data_ptr = (unsigned char *)file_data;
 
@@ -281,8 +283,6 @@ void *rl_load_dds_from_memory(const unsigned char *file_data, unsigned int file_
             if (*width % 4 != 0) RLTEXGPU_LOG("DDS file width must be multiple of 4. Image will not display correctly");
             if (*height % 4 != 0) RLTEXGPU_LOG("DDS file height must be multiple of 4. Image will not display correctly");
 
-            image_pixel_size = header->width*header->height;
-
             if (header->mipmap_count == 0) *mips = 1;   // Parameter not used
             else *mips = header->mipmap_count;
 
@@ -290,20 +290,20 @@ void *rl_load_dds_from_memory(const unsigned char *file_data, unsigned int file_
             {
                 if (header->ddspf.flags == 0x40)        // No alpha channel
                 {
-                    int data_size = image_pixel_size*sizeof(unsigned short);
-                    if (header->mipmap_count > 1) data_size = data_size + data_size/3;
+                    *format = RLTEXGPU_PIXELFORMAT_UNCOMPRESSED_R5G6B5;
+
+                    int data_size = get_mipmaps_data_size(*width, *height, *format, *mips);
                     image_data = RLTEXGPU_MALLOC(data_size);
 
                     RLTEXGPU_MEMCPY(image_data, file_data_ptr, data_size);
-
-                    *format = RLTEXGPU_PIXELFORMAT_UNCOMPRESSED_R5G6B5;
                 }
                 else if (header->ddspf.flags == 0x41)           // With alpha channel
                 {
                     if (header->ddspf.a_bit_mask == 0x8000)     // 1bit alpha
                     {
-                        int data_size = image_pixel_size*sizeof(unsigned short);
-                        if (header->mipmap_count > 1) data_size = data_size + data_size/3;
+                        *format = RLTEXGPU_PIXELFORMAT_UNCOMPRESSED_R5G5B5A1;
+
+                        int data_size = get_mipmaps_data_size(*width, *height, *format, *mips);
                         image_data = RLTEXGPU_MALLOC(data_size);
 
                         RLTEXGPU_MEMCPY(image_data, file_data_ptr, data_size);
@@ -317,13 +317,12 @@ void *rl_load_dds_from_memory(const unsigned char *file_data, unsigned int file_
                             ((unsigned short *)image_data)[i] = ((unsigned short *)image_data)[i] << 1;
                             ((unsigned short *)image_data)[i] += alpha;
                         }
-
-                        *format = RLTEXGPU_PIXELFORMAT_UNCOMPRESSED_R5G5B5A1;
                     }
                     else if (header->ddspf.a_bit_mask == 0xf000)   // 4bit alpha
                     {
-                        int data_size = image_pixel_size*sizeof(unsigned short);
-                        if (header->mipmap_count > 1) data_size = data_size + data_size/3;
+                        *format = RLTEXGPU_PIXELFORMAT_UNCOMPRESSED_R4G4B4A4;
+
+                        int data_size = get_mipmaps_data_size(*width, *height, *format, *mips);
                         image_data = RLTEXGPU_MALLOC(data_size);
 
                         RLTEXGPU_MEMCPY(image_data, file_data_ptr, data_size);
@@ -337,25 +336,23 @@ void *rl_load_dds_from_memory(const unsigned char *file_data, unsigned int file_
                             ((unsigned short *)image_data)[i] = ((unsigned short *)image_data)[i] << 4;
                             ((unsigned short *)image_data)[i] += alpha;
                         }
-
-                        *format = RLTEXGPU_PIXELFORMAT_UNCOMPRESSED_R4G4B4A4;
                     }
                 }
             }
             else if ((header->ddspf.flags == 0x40) && (header->ddspf.rgb_bit_count == 24)) // DDS_RGB, no compressed
             {
-                int data_size = image_pixel_size*3*sizeof(unsigned char);
-                if (header->mipmap_count > 1) data_size = data_size + data_size/3;
+                *format = RLTEXGPU_PIXELFORMAT_UNCOMPRESSED_R8G8B8;
+
+                int data_size = get_mipmaps_data_size(*width, *height, *format, *mips);
                 image_data = RLTEXGPU_MALLOC(data_size);
 
                 RLTEXGPU_MEMCPY(image_data, file_data_ptr, data_size);
-
-                *format = RLTEXGPU_PIXELFORMAT_UNCOMPRESSED_R8G8B8;
             }
             else if ((header->ddspf.flags == 0x41) && (header->ddspf.rgb_bit_count == 32)) // DDS_RGBA, no compressed
             {
-                int data_size = image_pixel_size*4*sizeof(unsigned char);
-                if (header->mipmap_count > 1) data_size = data_size + data_size/3;
+                *format = RLTEXGPU_PIXELFORMAT_UNCOMPRESSED_R8G8B8A8;
+
+                int data_size = get_mipmaps_data_size(*width, *height, *format, *mips);
                 image_data = RLTEXGPU_MALLOC(data_size);
 
                 RLTEXGPU_MEMCPY(image_data, file_data_ptr, data_size);
@@ -371,21 +368,9 @@ void *rl_load_dds_from_memory(const unsigned char *file_data, unsigned int file_
                     ((unsigned char *)image_data)[i] = ((unsigned char *)image_data)[i + 2];
                     ((unsigned char *)image_data)[i + 2] = blue;
                 }
-
-                *format = RLTEXGPU_PIXELFORMAT_UNCOMPRESSED_R8G8B8A8;
             }
             else if (((header->ddspf.flags == 0x04) || (header->ddspf.flags == 0x05)) && (header->ddspf.fourcc > 0)) // Compressed
             {
-                int data_size = 0;
-
-                // Calculate data size, including all mipmaps
-                if (header->mipmap_count > 1) data_size = header->pitch_or_linear_size + header->pitch_or_linear_size/3;
-                else data_size = header->pitch_or_linear_size;
-
-                image_data = RLTEXGPU_MALLOC(data_size*sizeof(unsigned char));
-
-                RLTEXGPU_MEMCPY(image_data, file_data_ptr, data_size);
-
                 switch (header->ddspf.fourcc)
                 {
                     case FOURCC_DXT1:
@@ -397,6 +382,11 @@ void *rl_load_dds_from_memory(const unsigned char *file_data, unsigned int file_
                     case FOURCC_DXT5: *format = RLTEXGPU_PIXELFORMAT_COMPRESSED_DXT5_RGBA; break;
                     default: break;
                 }
+
+                int data_size = get_mipmaps_data_size(*width, *height, *format, *mips);
+                image_data = RLTEXGPU_MALLOC(data_size*sizeof(unsigned char));
+
+                RLTEXGPU_MEMCPY(image_data, file_data_ptr, data_size);
             }
         }
     }
@@ -544,12 +534,31 @@ void *rl_load_ktx_from_memory(const unsigned char *file_data, unsigned int file_
 
             file_data_ptr += header->key_value_data_size; // Skip value data size
 
-            int data_size = ((int *)file_data_ptr)[0];
-            file_data_ptr += sizeof(int);
+            // NOTE: Every mipmap level data comes after its size (int),
+            // levels are copied one after another, as rlLoadTexture() expects them
+            int data_size = 0;
+            unsigned char *level_ptr = file_data_ptr;
+
+            for (int i = 0; i < *mips; i++)
+            {
+                int level_size = ((int *)level_ptr)[0];
+                data_size += level_size;
+                level_ptr += sizeof(int) + level_size;
+            }
 
             image_data = RLTEXGPU_MALLOC(data_size*sizeof(unsigned char));
+            unsigned char *image_data_ptr = (unsigned char *)image_data;
 
-            RLTEXGPU_MEMCPY(image_data, file_data_ptr, data_size);
+            for (int i = 0; i < *mips; i++)
+            {
+                int level_size = ((int *)file_data_ptr)[0];
+                file_data_ptr += sizeof(int);
+
+                RLTEXGPU_MEMCPY(image_data_ptr, file_data_ptr, level_size);
+
+                image_data_ptr += level_size;
+                file_data_ptr += level_size;
+            }
 
             if (header->gl_internal_format == 0x8D64) *format = RLTEXGPU_PIXELFORMAT_COMPRESSED_ETC1_RGB;
             else if (header->gl_internal_format == 0x9274) *format = RLTEXGPU_PIXELFORMAT_COMPRESSED_ETC2_RGB;
@@ -611,6 +620,8 @@ int rl_save_ktx(const char *file_name, void *data, int width, int height, int fo
         data_size += (int)sizeof(unsigned int);
         data_size += get_pixel_data_size(w, h, format);
         w /= 2; h /= 2;
+        if (w < 1) w = 1;
+        if (h < 1) h = 1;
     }
 
     unsigned char *file_data = RLTEXGPU_MALLOC(data_size);
@@ -667,6 +678,8 @@ int rl_save_ktx(const char *file_name, void *data, int width, int height, int fo
 
             temp_width /= 2;
             temp_height /= 2;
+            if (temp_width < 1) temp_width = 1;
+            if (temp_height < 1) temp_height = 1;
             data_offset += data_size;
             file_data_ptr += (4 + data_size);
         }
@@ -805,23 +818,8 @@ void *rl_load_pvr_from_memory(const unsigned char *file_data, unsigned int file_
 
                 file_data_ptr += header->metadata_size;    // Skip meta data header
 
-                // Calculate data size (depends on format)
-                int bpp = 0;
-                switch (*format)
-                {
-                    case RLTEXGPU_PIXELFORMAT_UNCOMPRESSED_GRAYSCALE: bpp = 8; break;
-                    case RLTEXGPU_PIXELFORMAT_UNCOMPRESSED_GRAY_ALPHA:
-                    case RLTEXGPU_PIXELFORMAT_UNCOMPRESSED_R5G5B5A1:
-                    case RLTEXGPU_PIXELFORMAT_UNCOMPRESSED_R5G6B5:
-                    case RLTEXGPU_PIXELFORMAT_UNCOMPRESSED_R4G4B4A4: bpp = 16; break;
-                    case RLTEXGPU_PIXELFORMAT_UNCOMPRESSED_R8G8B8A8: bpp = 32; break;
-                    case RLTEXGPU_PIXELFORMAT_UNCOMPRESSED_R8G8B8: bpp = 24; break;
-                    case RLTEXGPU_PIXELFORMAT_COMPRESSED_PVRT_RGB:
-                    case RLTEXGPU_PIXELFORMAT_COMPRESSED_PVRT_RGBA: bpp = 4; break;
-                    default: break;
-                }
-
-                int data_size = (*width)*(*height)*bpp/8;  // Total data size in bytes
+                // Calculate data size, including all mipmaps
+                int data_size = get_mipmaps_data_size(*width, *height, *format, *mips);
                 image_data = RLTEXGPU_MALLOC(data_size*sizeof(unsigned char));
 
                 RLTEXGPU_MEMCPY(image_data, file_data_ptr, data_size);
@@ -908,7 +906,8 @@ void *rl_load_astc_from_memory(const unsigned char *file_data, unsigned int file
 static int get_pixel_data_size(int width, int height, int format)
 {
     int data_size = 0;       // Size in bytes
-    int bpp = 0;            // Bits per pixel
+    int bpp = 0;            // Bits per pixel, uncompressed formats
+    int block_size = 0;     // Bytes per 4x4 block, compressed formats
 
     switch (format)
     {
@@ -927,23 +926,38 @@ static int get_pixel_data_size(int width, int height, int format)
         case RLTEXGPU_PIXELFORMAT_COMPRESSED_ETC1_RGB:
         case RLTEXGPU_PIXELFORMAT_COMPRESSED_ETC2_RGB:
         case RLTEXGPU_PIXELFORMAT_COMPRESSED_PVRT_RGB:
-        case RLTEXGPU_PIXELFORMAT_COMPRESSED_PVRT_RGBA: bpp = 4; break;
+        case RLTEXGPU_PIXELFORMAT_COMPRESSED_PVRT_RGBA: block_size = 8; break;
         case RLTEXGPU_PIXELFORMAT_COMPRESSED_DXT3_RGBA:
         case RLTEXGPU_PIXELFORMAT_COMPRESSED_DXT5_RGBA:
         case RLTEXGPU_PIXELFORMAT_COMPRESSED_ETC2_EAC_RGBA:
-        case RLTEXGPU_PIXELFORMAT_COMPRESSED_ASTC_4x4_RGBA: bpp = 8; break;
-        case RLTEXGPU_PIXELFORMAT_COMPRESSED_ASTC_8x8_RGBA: bpp = 2; break;
+        case RLTEXGPU_PIXELFORMAT_COMPRESSED_ASTC_4x4_RGBA: block_size = 16; break;
+        case RLTEXGPU_PIXELFORMAT_COMPRESSED_ASTC_8x8_RGBA: block_size = 4; break;
         default: break;
     }
 
-    data_size = width*height*bpp/8;  // Total data size in bytes
+    // Compressed formats are stored in whole 4x4 blocks, as rlGetPixelDataSize() computes them
+    if (block_size > 0) data_size = ((width + 3)/4)*((height + 3)/4)*block_size;
+    else data_size = width*height*bpp/8;  // Total data size in bytes
 
-    // Most compressed formats works on 4x4 blocks,
-    // if texture is smaller, minimum dataSize is 8 or 16
-    if ((width < 4) && (height < 4))
+    return data_size;
+}
+
+// Get data size in bytes for all the mipmap levels of an image
+// NOTE: Mipmap levels are computed as rlLoadTexture() does, halving width and height (minimum 1)
+static int get_mipmaps_data_size(int width, int height, int format, int mipmaps)
+{
+    int data_size = 0;
+
+    for (int i = 0; i < mipmaps; i++)
     {
-        if ((format >= RLTEXGPU_PIXELFORMAT_COMPRESSED_DXT1_RGB) && (format < RLTEXGPU_PIXELFORMAT_COMPRESSED_DXT3_RGBA)) data_size = 8;
-        else if ((format >= RLTEXGPU_PIXELFORMAT_COMPRESSED_DXT3_RGBA) && (format < RLTEXGPU_PIXELFORMAT_COMPRESSED_ASTC_8x8_RGBA)) data_size = 16;
+        data_size += get_pixel_data_size(width, height, format);
+
+        width /= 2;
+        height /= 2;
+
+        // Security check for NPOT textures
+        if (width < 1) width = 1;
+        if (height < 1) height = 1;
     }
 
     return data_size;
