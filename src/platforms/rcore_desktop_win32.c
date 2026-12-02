@@ -97,6 +97,11 @@ typedef enum MONITOR_DPI_TYPE {
 #define WINGDI_ALREADY_INCLUDED
 #include "../external/win32_clipboard.h"
 
+// Simple macro test to see if newer monitor API functions are available
+#if defined(QDC_ONLY_ACTIVE_PATHS)
+    #define WIN32_HAS_DISPLAY_CONFIG
+#endif
+
 //----------------------------------------------------------------------------------
 // Types and Structures Definition
 //----------------------------------------------------------------------------------
@@ -163,6 +168,13 @@ typedef HRESULT (WINAPI *GetDpiForMonitorProc)(HMONITOR monitor, MONITOR_DPI_TYP
 typedef HANDLE (WINAPI *GetThreadDpiAwarenessContextProc)(void);
 typedef BOOL (WINAPI *AreDpiAwarenessContextsEqualProc)(HANDLE a, HANDLE b);
 
+#ifdef WIN32_HAS_DISPLAY_CONFIG
+typedef LONG (WINAPI *GetDisplayConfigBufferSizesProc)(UINT32 flags, UINT32 *numPathArrayElements, UINT32 *numModeInfoArrayElements);
+typedef LONG (WINAPI *QueryDisplayConfigProc)(UINT32 flags, UINT32 *numPathArrayElements, DISPLAYCONFIG_PATH_INFO *pathArray, UINT32 *numModeInfoArrayElements,
+    DISPLAYCONFIG_MODE_INFO *modeInfoArray, DISPLAYCONFIG_TOPOLOGY_ID *currentTopologyId);
+typedef LONG (WINAPI *DisplayConfigGetDeviceInfoProc)(DISPLAYCONFIG_DEVICE_INFO_HEADER *requestPacket);
+#endif
+
 //----------------------------------------------------------------------------------
 // Global Variables Definition
 //----------------------------------------------------------------------------------
@@ -186,6 +198,12 @@ static SetProcessDPIAwareProc pSetProcessDPIAware = NULL;
 static GetDpiForMonitorProc pGetDpiForMonitor = NULL;
 static GetThreadDpiAwarenessContextProc pGetThreadDpiAwarenessContext = NULL;
 static AreDpiAwarenessContextsEqualProc pAreDpiAwarenessContextsEqual = NULL;
+
+#ifdef WIN32_HAS_DISPLAY_CONFIG
+static GetDisplayConfigBufferSizesProc pGetDisplayConfigBufferSizes = NULL;
+static QueryDisplayConfigProc pQueryDisplayConfig = NULL;
+static DisplayConfigGetDeviceInfoProc pDisplayConfigGetDeviceInfo = NULL;
+#endif
 
 static HMODULE shcore = NULL; // shcore.dll (Windows 8.1 and early versions of Windows 10): loaded once, NULL on other versions
 
@@ -461,6 +479,12 @@ static void LoadWin32FunctionPointers(void)
     pSetProcessDPIAware = (SetProcessDPIAwareProc)GetProcAddress(user32, "SetProcessDPIAware");
     pGetThreadDpiAwarenessContext = (GetThreadDpiAwarenessContextProc)GetProcAddress(user32, "GetThreadDpiAwarenessContext");
     pAreDpiAwarenessContextsEqual = (AreDpiAwarenessContextsEqualProc)GetProcAddress(user32, "AreDpiAwarenessContextsEqual");
+
+#ifdef WIN32_HAS_DISPLAY_CONFIG
+    pGetDisplayConfigBufferSizes = (GetDisplayConfigBufferSizesProc)GetProcAddress(user32, "GetDisplayConfigBufferSizes");
+    pQueryDisplayConfig = (QueryDisplayConfigProc)GetProcAddress(user32, "QueryDisplayConfig");
+    pDisplayConfigGetDeviceInfo = (DisplayConfigGetDeviceInfoProc)GetProcAddress(user32, "DisplayConfigGetDeviceInfo");
+#endif
 
     // SetProcessDpiAwarenessContext (Windows 10 v1703) supersedes SetProcessDpiAwareness (Windows 8.1)
     // We can avoid loading the shcore.dll if the newer DPI functions are available
@@ -1270,6 +1294,14 @@ void *GetWindowHandle(void)
     return (void *)platform.hwnd;
 }
 
+#ifdef WIN32_HAS_DISPLAY_CONFIG
+typedef struct
+{
+    DISPLAYCONFIG_PATH_INFO *paths;
+    UINT32 pathCount;
+} DisplayConfigPaths;
+#endif
+
 // Update all monitor info in PlatformData. This function is called via EnumDisplayMonitors
 static BOOL CALLBACK RefreshMonitorsProc(HMONITOR handle, HDC hdc, LPRECT rect, LPARAM lparam)
 {
@@ -1304,21 +1336,61 @@ static BOOL CALLBACK RefreshMonitorsProc(HMONITOR handle, HDC hdc, LPRECT rect, 
         monitor->refreshRate = (int)dm.dmDisplayFrequency;
     }
 
-    const WCHAR *monitorNameW = info.szDevice;
-    DISPLAY_DEVICEW display = { 0 };
-    for (DWORD displayIndex = 0; ; displayIndex++)
-    {
-        display = (DISPLAY_DEVICEW){ 0 };
-        display.cb = sizeof(display);
+    const WCHAR *monitorNameW = NULL;
 
-        if (!EnumDisplayDevicesW(info.szDevice, displayIndex, &display, 0)) break;
-        if ((display.StateFlags & DISPLAY_DEVICE_ACTIVE) != 0)
+#ifdef WIN32_HAS_DISPLAY_CONFIG
+    DISPLAYCONFIG_TARGET_DEVICE_NAME targetName = { 0 };
+
+    if ((lparam != 0) && (pDisplayConfigGetDeviceInfo != NULL))
+    {
+        DisplayConfigPaths *displayConfig = (DisplayConfigPaths *)lparam;
+        UINT pathCount = displayConfig->pathCount;
+        DISPLAYCONFIG_PATH_INFO *paths = displayConfig->paths;
+
+        for (UINT32 i = 0; i < pathCount; i++)
         {
-            // Take name from first active display and break out of loop
-            monitorNameW = display.DeviceString;
-            break;
+            DISPLAYCONFIG_SOURCE_DEVICE_NAME sourceName = { 0 };
+            sourceName.header.type = DISPLAYCONFIG_DEVICE_INFO_GET_SOURCE_NAME;
+            sourceName.header.size = sizeof(sourceName);
+            sourceName.header.adapterId = paths[i].sourceInfo.adapterId;
+            sourceName.header.id = paths[i].sourceInfo.id;
+
+            if ((pDisplayConfigGetDeviceInfo(&sourceName.header) == ERROR_SUCCESS) && (wcscmp(sourceName.viewGdiDeviceName, info.szDevice) == 0))
+            {
+                targetName.header.type = DISPLAYCONFIG_DEVICE_INFO_GET_TARGET_NAME;
+                targetName.header.size = sizeof(targetName);
+                targetName.header.adapterId = paths[i].targetInfo.adapterId;
+                targetName.header.id = paths[i].targetInfo.id;
+
+                if ((pDisplayConfigGetDeviceInfo(&targetName.header) == ERROR_SUCCESS) && (targetName.monitorFriendlyDeviceName[0] != L'\0'))
+                {
+                    monitorNameW = targetName.monitorFriendlyDeviceName;
+                    break;
+                }
+            }
         }
     }
+#endif
+
+    DISPLAY_DEVICEW display = { 0 };
+    if (monitorNameW == NULL)
+    {
+        for (DWORD displayIndex = 0; ; displayIndex++)
+        {
+            display = (DISPLAY_DEVICEW){ 0 };
+            display.cb = sizeof(display);
+
+            if (!EnumDisplayDevicesW(info.szDevice, displayIndex, &display, 0)) break;
+            if (((display.StateFlags & DISPLAY_DEVICE_ACTIVE) != 0) && (display.DeviceString[0] != L'\0'))
+            {
+                // Take name from first active display and break out of loop
+                monitorNameW = display.DeviceString;
+                break;
+            }
+        }
+    }
+
+    if (monitorNameW == NULL) monitorNameW = info.szDevice;
 
     int nameSize = WideCharToMultiByte(CP_UTF8, 0, monitorNameW, -1, NULL, 0, NULL, NULL);
     if (nameSize > 0)
@@ -1356,6 +1428,50 @@ static BOOL CALLBACK RefreshMonitorsProc(HMONITOR handle, HDC hdc, LPRECT rect, 
 
     // Return TRUE to continue iterating
     return TRUE;
+}
+
+static void RefreshMonitors(void)
+{
+    for (int i = 0; i < platform.monitorCount; i++)
+    {
+        if (platform.monitors[i].name != NULL) RL_FREE(platform.monitors[i].name);
+        platform.monitors[i].name = NULL;
+    }
+    platform.monitorCount = 0;
+
+    LPARAM lparam = 0;
+
+#ifdef WIN32_HAS_DISPLAY_CONFIG
+    DisplayConfigPaths displayConfig = { 0 };
+
+    UINT32 pathCount = 0;
+    UINT32 modeCount = 0;
+    if ((pGetDisplayConfigBufferSizes != NULL) && (pGetDisplayConfigBufferSizes(QDC_ONLY_ACTIVE_PATHS, &pathCount, &modeCount) == ERROR_SUCCESS))
+    {
+        if ((pathCount > 0) && (modeCount > 0))
+        {
+            DISPLAYCONFIG_PATH_INFO *paths = (DISPLAYCONFIG_PATH_INFO *)RL_CALLOC(pathCount, sizeof(DISPLAYCONFIG_PATH_INFO));
+            DISPLAYCONFIG_MODE_INFO *modes = (DISPLAYCONFIG_MODE_INFO *)RL_CALLOC(modeCount, sizeof(DISPLAYCONFIG_MODE_INFO));
+
+            if ((pQueryDisplayConfig != NULL) && (pQueryDisplayConfig(QDC_ONLY_ACTIVE_PATHS, &pathCount, paths, &modeCount, modes, NULL) == ERROR_SUCCESS))
+            {
+                displayConfig.paths = paths;
+                displayConfig.pathCount = pathCount;
+                lparam = (LPARAM)&displayConfig;
+            }
+            else RL_FREE(paths);
+
+            RL_FREE(modes);
+        }
+    }
+#endif
+
+    EnumDisplayMonitors(NULL, NULL, RefreshMonitorsProc, lparam);
+    platform.currentMonitor = GetMonitorIndexFromHWND(platform.hwnd);
+
+#ifdef WIN32_HAS_DISPLAY_CONFIG
+    if (displayConfig.paths != NULL) RL_FREE(displayConfig.paths);
+#endif
 }
 
 int GetMonitorCount(void)
@@ -2199,9 +2315,7 @@ int InitPlatform(void)
     // Set initial monitor array capacity. This array only grows with RL_REALLOC
     platform.monitorCapacity = 1;
     platform.monitors = (Win32Monitor *)RL_CALLOC(platform.monitorCapacity, sizeof(Win32Monitor));
-    platform.monitorCount = 0;
-    EnumDisplayMonitors(NULL, NULL, RefreshMonitorsProc, 0);
-    platform.currentMonitor = GetMonitorIndexFromHWND(platform.hwnd);
+    RefreshMonitors();
     if (platform.monitorCount > 0)
     {
         // This is only used for logging on desktop backends
@@ -2625,14 +2739,7 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lpara
         } break;
         case WM_DISPLAYCHANGE:
         {
-            for (int i = 0; i < platform.monitorCount; i++)
-            {
-                if (platform.monitors[i].name != NULL) RL_FREE(platform.monitors[i].name);
-                platform.monitors[i].name = NULL;
-            }
-            platform.monitorCount = 0;
-            EnumDisplayMonitors(NULL, NULL, RefreshMonitorsProc, 0);
-            platform.currentMonitor = GetMonitorIndexFromHWND(platform.hwnd);
+            RefreshMonitors();
 
             POINT position = { 0, 0 };
             if (ClientToScreen(hwnd, &position))
