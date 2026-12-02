@@ -1341,9 +1341,9 @@ static BOOL CALLBACK RefreshMonitorsProc(HMONITOR handle, HDC hdc, LPRECT rect, 
 #ifdef WIN32_HAS_DISPLAY_CONFIG
     DISPLAYCONFIG_TARGET_DEVICE_NAME targetName = { 0 };
 
-    DisplayConfigPaths *displayConfig = (DisplayConfigPaths *)lparam;
-    if ((displayConfig != NULL) && (pDisplayConfigGetDeviceInfo != NULL))
+    if ((lparam != 0) && (pDisplayConfigGetDeviceInfo != NULL))
     {
+        DisplayConfigPaths *displayConfig = (DisplayConfigPaths *)lparam;
         UINT pathCount = displayConfig->pathCount;
         DISPLAYCONFIG_PATH_INFO *paths = displayConfig->paths;
 
@@ -1439,7 +1439,7 @@ static void RefreshMonitors(void)
     }
     platform.monitorCount = 0;
 
-    LPARAM lparam = (LPARAM)NULL;
+    LPARAM lparam = 0;
 
 #ifdef WIN32_HAS_DISPLAY_CONFIG
     DisplayConfigPaths displayConfig = { 0 };
