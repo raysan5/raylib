@@ -95,7 +95,7 @@ int main(void)
 
         if (IsKeyDown(KEY_DOWN)) pitch -= 0.01f;
         else if (IsKeyDown(KEY_UP)) pitch += 0.01f;
-                if (pitch < 0.1f) pitch = 0.1f; // Keep speed positive
+        if (pitch < 0.1f) pitch = 0.1f; // Keep speed positive
 
         SetMusicPitch(music, pitch);
 
