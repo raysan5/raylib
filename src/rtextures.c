@@ -4612,6 +4612,8 @@ TextureCubemap LoadTextureCubemap(Image image, int layout)
                     }
                 }
             }
+            
+            UnloadImage(imCopy);
         }
         else
         {
