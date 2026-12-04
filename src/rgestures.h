@@ -291,7 +291,7 @@ void UpdateGestures(void)
     if (down)
     {
         pointCount = 1;
-        for (int i = 1; i < GESTURES.input.pointCount; i++)
+        for (int i = 1; (i < GESTURES.input.pointCount) && (i < MAX_TOUCH_POINTS); i++)
         {
             if ((GESTURES.input.touchState[i] == TOUCH_ACTION_DOWN) || (GESTURES.input.touchState[i] == TOUCH_ACTION_MOVE)) pointCount++;
         }
