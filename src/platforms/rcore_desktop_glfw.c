@@ -1345,9 +1345,6 @@ void PollInputEvents(void)
     // Register previous touch states
     for (int i = 0; i < MAX_TOUCH_POINTS; i++) CORE.Input.Touch.previousTouchState[i] = CORE.Input.Touch.currentTouchState[i];
 
-    // Touch point moved last frame is still down, MOVE is set again on new movement
-    if (CORE.Input.Touch.currentTouchState[0] == 2) CORE.Input.Touch.currentTouchState[0] = 1; // ACTION: DOWN
-
     // Register previous touch positions and reset
     for (int i = 0; i < MAX_TOUCH_POINTS; i++)
     {

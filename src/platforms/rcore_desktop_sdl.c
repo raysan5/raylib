@@ -1460,12 +1460,6 @@ void PollInputEvents(void)
     // Register previous touch positions
     for (int i = 0; i < MAX_TOUCH_POINTS; i++) CORE.Input.Touch.previousPosition[i] = CORE.Input.Touch.currentPosition[i];
 
-    // Touch points moved last frame are still down, MOVE is set again on new movement
-    for (int i = 0; i < MAX_TOUCH_POINTS; i++)
-    {
-        if (CORE.Input.Touch.currentTouchState[i] == 2) CORE.Input.Touch.currentTouchState[i] = 1; // ACTION: DOWN
-    }
-
     // Map touch position to mouse position for convenience
     if (CORE.Input.Touch.pointCount == 0) CORE.Input.Touch.currentPosition[0] = CORE.Input.Mouse.currentPosition;
 

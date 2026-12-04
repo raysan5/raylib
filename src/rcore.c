@@ -925,6 +925,13 @@ void EndDrawing(void)
 
     UpdateGestures();
 #endif
+
+    // Touch points moved are still down, MOVE is set again on new movement
+    // NOTE: Reset after gestures update, some platforms (web) register input events out of PollInputEvents()
+    for (int i = 0; i < MAX_TOUCH_POINTS; i++)
+    {
+        if (CORE.Input.Touch.currentTouchState[i] == 2) CORE.Input.Touch.currentTouchState[i] = 1; // ACTION: DOWN
+    }
 #endif   //  !SUPPORT_CUSTOM_FRAME_CONTROL
 
 #if SUPPORT_SCREEN_CAPTURE

@@ -1123,12 +1123,7 @@ void PollInputEvents(void)
     CORE.Input.Mouse.currentWheelMove = platform.eventWheelMove;
     platform.eventWheelMove = (Vector2){ 0.0f, 0.0f };
 
-    for (int i = 0; i < MAX_MOUSE_BUTTONS; i++)
-    {
-        CORE.Input.Mouse.previousButtonState[i] = CORE.Input.Mouse.currentButtonState[i];
-        CORE.Input.Mouse.currentButtonState[i] = platform.currentButtonStateEvdev[i];
-        CORE.Input.Touch.currentTouchState[i] = platform.currentButtonStateEvdev[i];
-    }
+    for (int i = 0; i < MAX_MOUSE_BUTTONS; i++) CORE.Input.Mouse.previousButtonState[i] = CORE.Input.Mouse.currentButtonState[i];
 
     // Register gamepads buttons events
     PollGamepadEvents();
@@ -1147,11 +1142,24 @@ void PollInputEvents(void)
     // Handle the mouse/touch/gestures events
     PollMouseEvents();
 
-    // Register touch point 0 movement action
-    // NOTE: Movement is only registered while touch point is down, so it never overrides a release
-    if ((CORE.Input.Touch.currentTouchState[0] != 0) &&
-        (Vector2Distance(CORE.Input.Touch.currentPosition[0], CORE.Input.Touch.previousPosition[0]) > 3.0f))
-        CORE.Input.Touch.currentTouchState[0] = 2; // ACTION: MOVE
+    // Register mouse buttons states
+    // NOTE: Updated along with touch states, touches are also mapped to mouse buttons
+    for (int i = 0; i < MAX_MOUSE_BUTTONS; i++) CORE.Input.Mouse.currentButtonState[i] = platform.currentButtonStateEvdev[i];
+
+    // Register touch points actions, movement only while touch point is down
+    for (int i = 0; i < MAX_TOUCH_POINTS; i++)
+    {
+        if (i >= CORE.Input.Touch.pointCount)
+        {
+            // NOTE: Last position is kept on release frame, required to detect gestures on touch up
+            if (CORE.Input.Touch.currentTouchState[i] == 0) CORE.Input.Touch.currentPosition[i] = (Vector2){ -1, -1 };
+
+            CORE.Input.Touch.currentTouchState[i] = 0; // ACTION: UP
+        }
+        else if (CORE.Input.Touch.currentTouchState[i] == 0) CORE.Input.Touch.currentTouchState[i] = 1; // ACTION: DOWN
+        else if (Vector2Distance(CORE.Input.Touch.currentPosition[i], CORE.Input.Touch.previousPosition[i]) > 3.0f)
+            CORE.Input.Touch.currentTouchState[i] = 2; // ACTION: MOVE
+    }
 }
 
 //----------------------------------------------------------------------------------
@@ -2440,9 +2448,8 @@ static void PollMouseEvents(void)
                     else
                     {
                         // Touch has ended for this point
+                        // NOTE: Position is kept, evdev does not send again values not changed on next touch
                         platform.touchActive[platform.touchSlot] = false;
-                        platform.touchPosition[platform.touchSlot].x = -1;
-                        platform.touchPosition[platform.touchSlot].y = -1;
                         platform.touchId[platform.touchSlot] = -1;
                     }
                 }
@@ -2459,8 +2466,6 @@ static void PollMouseEvents(void)
                     if (event.value <= 0) // Pressure 0 means lift
                     {
                         platform.touchActive[platform.touchSlot] = false;
-                        platform.touchPosition[platform.touchSlot].x = -1;
-                        platform.touchPosition[platform.touchSlot].y = -1;
                         platform.touchId[platform.touchSlot] = -1;
                     }
                 }
@@ -2560,13 +2565,8 @@ static void PollMouseEvents(void)
 
         CORE.Input.Touch.pointCount = k;
 
-        // Clear remaining slots
-        for (int i = k; i < MAX_TOUCH_POINTS; i++)
-        {
-            CORE.Input.Touch.currentPosition[i].x = -1;
-            CORE.Input.Touch.currentPosition[i].y = -1;
-            CORE.Input.Touch.pointId[i] = -1;
-        }
+        // Clear remaining slots, positions are cleared after release frame
+        for (int i = k; i < MAX_TOUCH_POINTS; i++) CORE.Input.Touch.pointId[i] = -1;
     }
 }
 
