@@ -184,6 +184,7 @@ float GetGesturePinchAngle(void);                       // Get gesture pinch ang
 #define MIN_HOLD_TIME          0.6f     // Hold minimum time, measured in seconds
 #define MAX_DOUBLETAP_RANGE    0.03f    // DoubleTap maximum range between first and second tap, measured in normalized screen units (0.0f to 1.0f)
 #define MIN_DRAG_TIME          0.3f     // Drag minimum time, measured in seconds
+#define MIN_DRAG_MOVEMENT      0.005f   // Drag minimum movement from touch down to start, measured in normalized screen units (0.0f to 1.0f)
 #define MIN_DRAG_DISTANCE      0.015f   // Drag minimum distance, measured in normalized screen units (0.0f to 1.0f)
 #define MIN_SWIPE_FORCE        0.2f     // Swipe force, measured in normalized screen units/time
 #define MIN_PINCH_TIME         0.3f     // Pinch minimum time, measured in seconds
@@ -365,9 +366,10 @@ void UpdateGestures(void)
         {
             // DRAG and PINCH are kept until touch up
         }
-        else if ((GESTURES.input.touchState[0] == TOUCH_ACTION_MOVE) && (downTime > MIN_DRAG_TIME))
+        else if ((GESTURES.Drag.distance >= MIN_DRAG_MOVEMENT) && (downTime > MIN_DRAG_TIME))
         {
             // Detect GESTURE_DRAG
+            // NOTE: Movement is measured from touch down, so it does not depend on framerate
             GESTURES.current = GESTURE_DRAG;
         }
         else if (downTime > MIN_HOLD_TIME)
