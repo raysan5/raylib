@@ -883,6 +883,9 @@ void PollInputEvents(void)
     // Register previous touch states
     for (int i = 0; i < MAX_TOUCH_POINTS; i++) CORE.Input.Touch.previousTouchState[i] = CORE.Input.Touch.currentTouchState[i];
 
+    // Register previous touch positions
+    for (int i = 0; i < MAX_TOUCH_POINTS; i++) CORE.Input.Touch.previousPosition[i] = CORE.Input.Touch.currentPosition[i];
+
     // Reset touch positions
     //for (int i = 0; i < MAX_TOUCH_POINTS; i++) CORE.Input.Touch.currentPosition[i] = (Vector2){ 0, 0 };
 
@@ -1490,43 +1493,6 @@ static int32_t AndroidInputCallback(struct android_app *app, AInputEvent *event)
         }
     }
 
-#if SUPPORT_GESTURES_SYSTEM
-    GestureEvent gestureEvent = { 0 };
-
-    gestureEvent.pointCount = 0;
-
-    // Register touch actions
-    if (flags == AMOTION_EVENT_ACTION_DOWN) gestureEvent.touchAction = TOUCH_ACTION_DOWN;
-    else if (flags == AMOTION_EVENT_ACTION_UP) gestureEvent.touchAction = TOUCH_ACTION_UP;
-    else if (flags == AMOTION_EVENT_ACTION_MOVE) gestureEvent.touchAction = TOUCH_ACTION_MOVE;
-    else if (flags == AMOTION_EVENT_ACTION_CANCEL) gestureEvent.touchAction = TOUCH_ACTION_CANCEL;
-
-    for (int i = 0; (i < touchRaw.pointCount) && (i < MAX_TOUCH_POINTS); i++)
-    {
-        // If the touchPoint is hover, Ignore it
-        bool hover = false;
-        for (int j = 0; j < MAX_TOUCH_POINTS; j++)
-        {
-            // Check if the touchPoint is in hoverPointers
-            if (touchRaw.hoverPoints[j] == touchRaw.pointId[i])
-            {
-                hover = true;
-                break;
-            }
-        }
-        if (hover) continue;
-
-        gestureEvent.pointId[gestureEvent.pointCount] = touchRaw.pointId[i];
-        gestureEvent.position[gestureEvent.pointCount] = touchRaw.position[i];
-        gestureEvent.position[gestureEvent.pointCount].x /= (float)GetScreenWidth();
-        gestureEvent.position[gestureEvent.pointCount].y /= (float)GetScreenHeight();
-        gestureEvent.pointCount++;
-    }
-
-    // Gesture data is sent to gestures system for processing
-    ProcessGestureEvent(gestureEvent);
-#endif
-
     if (flags == AMOTION_EVENT_ACTION_HOVER_EXIT)
     {
         // Hover exited. So, remove it from hoverPoints
@@ -1575,8 +1541,14 @@ static int32_t AndroidInputCallback(struct android_app *app, AInputEvent *event)
     // When all touchpoints are tapped and released really quickly, this event is generated
     if (flags == AMOTION_EVENT_ACTION_CANCEL) CORE.Input.Touch.pointCount = 0;
 
-    if (CORE.Input.Touch.pointCount > 0) CORE.Input.Touch.currentTouchState[MOUSE_BUTTON_LEFT] = 1;
-    else CORE.Input.Touch.currentTouchState[MOUSE_BUTTON_LEFT] = 0;
+    // Register touch points actions, movement only while touch point is down
+    for (int i = 0; i < MAX_TOUCH_POINTS; i++)
+    {
+        if (i >= CORE.Input.Touch.pointCount) CORE.Input.Touch.currentTouchState[i] = 0; // ACTION: UP
+        else if (CORE.Input.Touch.currentTouchState[i] == 0) CORE.Input.Touch.currentTouchState[i] = 1; // ACTION: DOWN
+        else if (Vector2Distance(CORE.Input.Touch.currentPosition[i], CORE.Input.Touch.previousPosition[i]) > 3.0f)
+            CORE.Input.Touch.currentTouchState[i] = 2; // ACTION: MOVE
+    }
 
     // Stores the previous position of touch[0] only while it's active to calculate the delta
     if (flags == AMOTION_EVENT_ACTION_MOVE) CORE.Input.Mouse.previousPosition = CORE.Input.Mouse.currentPosition;

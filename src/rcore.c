@@ -910,56 +910,28 @@ void EndDrawing(void)
         CORE.Time.frame += waitTime; // Total frame time: update + draw + wait
     }
     
-#if SUPPORT_GESTURES_SYSTEM
-    // NOTE: Gestures update must be called every frame to reset gestures correctly
-    // because ProcessGestureEvent() is called on an event, not every frame
-    //UpdateGestures();
-
-#endif
-
     PollInputEvents(); // Poll user events (before next frame update)
     
 #if SUPPORT_GESTURES_SYSTEM
-    // WARNING: Below checks run per-frame basis while ProcessGestureEvent() only runs on event detected (up/down/move)
-    // If a previous swipe gesture was detected, just reset it
-    if ((GESTURES.current == GESTURE_SWIPE_RIGHT) || 
-        (GESTURES.current == GESTURE_SWIPE_UP) || 
-        (GESTURES.current == GESTURE_SWIPE_LEFT) || 
-        (GESTURES.current == GESTURE_SWIPE_DOWN))
+    // Send current touch input to gestures system, positions normalized [0.0f..1.0f]
+    GESTURES.input.pointCount = CORE.Input.Touch.pointCount;
+    for (int i = 0; i < MAX_TOUCH_POINTS; i++)
     {
-        GESTURES.current = GESTURE_NONE;
-    }
-    else if (((GESTURES.current == GESTURE_TAP) || (GESTURES.current == GESTURE_DOUBLETAP)) && 
-        (GESTURES.current != GESTURE_DRAG) && (GESTURES.Touch.pointCount == 1))
-    {
-        double currentTime = rgGetCurrentTime();
-        if ((currentTime - GESTURES.Touch.eventTime) > MIN_HOLD_TIME)
-        {
-            GESTURES.current = GESTURE_HOLD;
-            GESTURES.Hold.timeDuration = (currentTime - GESTURES.Touch.eventTime);
-        }
+        GESTURES.input.pointId[i] = CORE.Input.Touch.pointId[i];
+        GESTURES.input.touchState[i] = CORE.Input.Touch.currentTouchState[i];
+        GESTURES.input.position[i].x = CORE.Input.Touch.currentPosition[i].x/(float)GetScreenWidth();
+        GESTURES.input.position[i].y = CORE.Input.Touch.currentPosition[i].y/(float)GetScreenHeight();
     }
 
-    // Process gestures event: touch state changes
-    // NOTE: Touch move action (position change) is considered on move event (with threshold)
-    // WARNING: Only considering one touch point (id = 0), mouse on desktop platforms
-    if (CORE.Input.Touch.currentTouchState[0] != CORE.Input.Touch.previousTouchState[0])
-    {
-        // Register a new event with current touch data
-        GestureEvent gestureEvent = { 0 };
-        gestureEvent.pointCount = 1; // Register touch points count
-        gestureEvent.pointId[0] = 0; // Assign a pointer ID
-        gestureEvent.position[0] = CORE.Input.Touch.currentPosition[0];
-        gestureEvent.touchAction = CORE.Input.Touch.currentTouchState[0];
-
-        // Normalize gesture event position [0.0f..1.0f]
-        gestureEvent.position[0].x /= (float)GetScreenWidth();
-        gestureEvent.position[0].y /= (float)GetScreenHeight();
-
-        // Gesture data is sent to gestures-system for processing
-        ProcessGestureEvent(gestureEvent);
-    }
+    UpdateGestures();
 #endif
+
+    // Touch points moved are still down, MOVE is set again on new movement
+    // NOTE: Reset after gestures update, some platforms (web) register input events out of PollInputEvents()
+    for (int i = 0; i < MAX_TOUCH_POINTS; i++)
+    {
+        if (CORE.Input.Touch.currentTouchState[i] == 2) CORE.Input.Touch.currentTouchState[i] = 1; // ACTION: DOWN
+    }
 #endif   //  !SUPPORT_CUSTOM_FRAME_CONTROL
 
 #if SUPPORT_SCREEN_CAPTURE

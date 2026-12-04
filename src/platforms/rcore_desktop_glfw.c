@@ -2207,8 +2207,10 @@ static void MouseCursorPosCallback(GLFWwindow *window, double x, double y)
     CORE.Input.Mouse.currentPosition.y = (float)y;
 
     // Register current touch position and movement action
+    // NOTE: Movement is only registered while touch point is down, so it never overrides a release
     CORE.Input.Touch.currentPosition[0] = CORE.Input.Mouse.currentPosition;
-    if (Vector2Distance(CORE.Input.Touch.currentPosition[0], CORE.Input.Touch.previousPosition[0]) > 3.0f)
+    if ((CORE.Input.Touch.currentTouchState[0] != 0) &&
+        (Vector2Distance(CORE.Input.Touch.currentPosition[0], CORE.Input.Touch.previousPosition[0]) > 3.0f))
         CORE.Input.Touch.currentTouchState[0] = 2; // ACTION: MOVE
 }
 
