@@ -1457,11 +1457,11 @@ void PollInputEvents(void)
     // Register previous touch states
     for (int i = 0; i < MAX_TOUCH_POINTS; i++) CORE.Input.Touch.previousTouchState[i] = CORE.Input.Touch.currentTouchState[i];
 
+    // Register previous touch positions
+    for (int i = 0; i < MAX_TOUCH_POINTS; i++) CORE.Input.Touch.previousPosition[i] = CORE.Input.Touch.currentPosition[i];
+
     // Map touch position to mouse position for convenience
     if (CORE.Input.Touch.pointCount == 0) CORE.Input.Touch.currentPosition[0] = CORE.Input.Mouse.currentPosition;
-
-    int touchAction = -1;       // 0-TOUCH_ACTION_UP, 1-TOUCH_ACTION_DOWN, 2-TOUCH_ACTION_MOVE
-    bool realTouch = false;     // Flag to differentiate real touch gestures from mouse ones
 
     // Register previous keys states
     // NOTE: Android supports up to 260 keys
@@ -1704,8 +1704,6 @@ void PollInputEvents(void)
 
                 CORE.Input.Mouse.currentButtonState[btn] = 1;
                 CORE.Input.Touch.currentTouchState[btn] = 1;
-
-                touchAction = 1;
             } break;
             case SDL_MOUSEBUTTONUP:
             {
@@ -1717,8 +1715,6 @@ void PollInputEvents(void)
 
                 CORE.Input.Mouse.currentButtonState[btn] = 0;
                 CORE.Input.Touch.currentTouchState[btn] = 0;
-
-                touchAction = 0;
             } break;
             case SDL_MOUSEWHEEL:
             {
@@ -1744,27 +1740,24 @@ void PollInputEvents(void)
                 }
 
                 CORE.Input.Touch.currentPosition[0] = CORE.Input.Mouse.currentPosition;
-                touchAction = 2;
+                // NOTE: Movement is only registered while touch point is down, so it never overrides a release
+                if ((CORE.Input.Touch.currentTouchState[0] != 0) &&
+                    (Vector2Distance(CORE.Input.Touch.currentPosition[0], CORE.Input.Touch.previousPosition[0]) > 3.0f))
+                    CORE.Input.Touch.currentTouchState[0] = 2; // ACTION: MOVE
             } break;
 
             // Check Touch events
             case SDL_FINGERDOWN:
             {
                 UpdateTouchPointsSDL(event.tfinger);
-                touchAction = 1;
-                realTouch = true;
             } break;
             case SDL_FINGERUP:
             {
                 UpdateTouchPointsSDL(event.tfinger);
-                touchAction = 0;
-                realTouch = true;
             } break;
             case SDL_FINGERMOTION:
             {
                 UpdateTouchPointsSDL(event.tfinger);
-                touchAction = 2;
-                realTouch = true;
             } break;
 
             // Check Gamepad events
@@ -2263,7 +2256,6 @@ static void UpdateTouchPointsSDL(SDL_TouchFingerEvent event)
         CORE.Input.Touch.pointId[i] = finger->id;
         CORE.Input.Touch.currentPosition[i].x = finger->x*CORE.Window.screen.width;
         CORE.Input.Touch.currentPosition[i].y = finger->y*CORE.Window.screen.height;
-        CORE.Input.Touch.currentTouchState[i] = 1;
     }
 
     SDL_free(fingers);
@@ -2278,9 +2270,16 @@ static void UpdateTouchPointsSDL(SDL_TouchFingerEvent event)
         CORE.Input.Touch.pointId[i] = (int)finger->id;
         CORE.Input.Touch.currentPosition[i].x = finger->x*CORE.Window.screen.width;
         CORE.Input.Touch.currentPosition[i].y = finger->y*CORE.Window.screen.height;
-        CORE.Input.Touch.currentTouchState[i] = 1;
     }
 #endif
+
+    // Register touch points actions, movement only while touch point is down
+    for (int i = 0; i < CORE.Input.Touch.pointCount; i++)
+    {
+        if (CORE.Input.Touch.currentTouchState[i] == 0) CORE.Input.Touch.currentTouchState[i] = 1; // ACTION: DOWN
+        else if (Vector2Distance(CORE.Input.Touch.currentPosition[i], CORE.Input.Touch.previousPosition[i]) > 3.0f)
+            CORE.Input.Touch.currentTouchState[i] = 2; // ACTION: MOVE
+    }
 
     for (int i = CORE.Input.Touch.pointCount; i < MAX_TOUCH_POINTS; i++) CORE.Input.Touch.currentTouchState[i] = 0;
 }

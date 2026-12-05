@@ -1129,6 +1129,9 @@ void PollInputEvents(void)
     // Register previous touch states
     for (int i = 0; i < MAX_TOUCH_POINTS; i++) CORE.Input.Touch.previousTouchState[i] = CORE.Input.Touch.currentTouchState[i];
 
+    // Register previous touch positions
+    for (int i = 0; i < MAX_TOUCH_POINTS; i++) CORE.Input.Touch.previousPosition[i] = CORE.Input.Touch.currentPosition[i];
+
     // Reset touch positions
     // TODO: It resets on target platform the mouse position and not filled again until a move-event,
     // so, if mouse is not moved it returns a (0, 0) position... this behaviour should be reviewed!
@@ -1686,6 +1689,10 @@ static void MouseMoveCallback(GLFWwindow *window, double x, double y)
         CORE.Input.Mouse.currentPosition.x = (float)x;
         CORE.Input.Mouse.currentPosition.y = (float)y;
         CORE.Input.Touch.currentPosition[0] = CORE.Input.Mouse.currentPosition;
+        // NOTE: Movement is only registered while touch point is down, so it never overrides a release
+        if ((CORE.Input.Touch.currentTouchState[0] != 0) &&
+            (Vector2Distance(CORE.Input.Touch.currentPosition[0], CORE.Input.Touch.previousPosition[0]) > 3.0f))
+            CORE.Input.Touch.currentTouchState[0] = 2; // ACTION: MOVE
     }
 }
 
@@ -1799,6 +1806,9 @@ static EM_BOOL EmscriptenTouchCallback(int eventType, const EmscriptenTouchEvent
 
         if (eventType == EMSCRIPTEN_EVENT_TOUCHSTART) CORE.Input.Touch.currentTouchState[i] = 1;
         else if (eventType == EMSCRIPTEN_EVENT_TOUCHEND) CORE.Input.Touch.currentTouchState[i] = 0;
+        else if ((eventType == EMSCRIPTEN_EVENT_TOUCHMOVE) && (CORE.Input.Touch.currentTouchState[i] != 0) &&
+            (Vector2Distance(CORE.Input.Touch.currentPosition[i], CORE.Input.Touch.previousPosition[i]) > 3.0f))
+            CORE.Input.Touch.currentTouchState[i] = 2; // ACTION: MOVE
     }
 
     // Update mouse position when single touch detected
