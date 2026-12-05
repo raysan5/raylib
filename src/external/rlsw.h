@@ -749,6 +749,7 @@ SWAPI void swDeleteTextures(int count, uint32_t *textures);
 SWAPI void swBindTexture(uint32_t id);
 SWAPI void swTexStorage2D(int width, int height, SWinternalformat format);
 SWAPI void swTexImage2D(int width, int height, SWformat format, SWtype type, const void *data);
+SWAPI bool swReadTexturePixels(uint32_t id, int width, int height, SWformat format, SWtype type, void *pixels);
 SWAPI void swTexSubImage2D(GLint x, GLint y, GLsizei width, GLsizei height, GLenum format, GLenum type, const void *pixels);
 SWAPI void swTexParameteri(int param, int value);
 
@@ -4977,6 +4978,35 @@ void swTexImage2D(int width, int height, SWformat format, SWtype type, const voi
     if (pixelFormat <= SW_PIXELFORMAT_UNKNOWN) { RLSW.errCode = SW_INVALID_ENUM; return; }
 
     (void)sw_texture_alloc(RLSW.boundTexture, data, width, height, pixelFormat);
+}
+
+bool swReadTexturePixels(uint32_t id, int width, int height, SWformat format, SWtype type, void *pixels)
+{
+    sw_texture_t *texture = sw_pool_get(&RLSW.texturePool, id);
+    if (!sw_is_texture_complete(texture) || (pixels == NULL) || (width <= 0) || (height <= 0)) return false;
+    if ((width != texture->width) || (height != texture->height)) return false;
+
+    sw_pixelformat_t dstFormat = sw_pixel_get_format(format, type);
+    sw_pixel_write_color_f writeColor = sw_pixel_get_write_color_func(dstFormat);
+    if ((texture->readColor == NULL) || (writeColor == NULL)) return false;
+
+    uint32_t pixelCount = (uint32_t)width*height;
+    if (dstFormat == texture->format)
+    {
+        // Copy the texture in its stored row and channel order
+        memcpy(pixels, texture->pixels, (size_t)pixelCount*SW_PIXELFORMAT_SIZE[dstFormat]);
+    }
+    else
+    {
+        for (uint32_t i = 0; i < pixelCount; i++)
+        {
+            float color[4] = { 0 };
+            texture->readColor(color, texture->pixels, i);
+            writeColor(pixels, color, i);
+        }
+    }
+
+    return true;
 }
 
 void swTexSubImage2D(GLint x, GLint y, GLsizei width, GLsizei height, GLenum format, GLenum type, const void *pixels)

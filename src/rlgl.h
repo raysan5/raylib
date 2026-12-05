@@ -3702,6 +3702,9 @@ void *rlReadTexturePixels(unsigned int id, int width, int height, int format)
     void *pixels = NULL;
 
 #if defined(GRAPHICS_API_OPENGL_11) || defined(GRAPHICS_API_OPENGL_33)
+    #if defined(GRAPHICS_API_OPENGL_SOFTWARE)
+    if ((id == 0) || (width <= 0) || (height <= 0)) return NULL;
+    #else
     glBindTexture(GL_TEXTURE_2D, id);
 
     // NOTE: Using texture id, some texture info can be retrieved (but not on OpenGL ES 2.0)
@@ -3716,6 +3719,7 @@ void *rlReadTexturePixels(unsigned int id, int width, int height, int format)
     // GL_PACK_ALIGNMENT affects operations that read from OpenGL memory (glReadPixels, glGetTexImage, etc.)
     // GL_UNPACK_ALIGNMENT affects operations that write to OpenGL memory (glTexImage, etc.)
     glPixelStorei(GL_PACK_ALIGNMENT, 1);
+    #endif
 
     unsigned int glInternalFormat, glFormat, glType;
     rlGetGlTextureFormats(format, &glInternalFormat, &glFormat, &glType);
@@ -3724,11 +3728,21 @@ void *rlReadTexturePixels(unsigned int id, int width, int height, int format)
     if ((glInternalFormat != 0) && (format < RL_PIXELFORMAT_COMPRESSED_DXT1_RGB))
     {
         pixels = RL_CALLOC(size, 1);
+    #if defined(GRAPHICS_API_OPENGL_SOFTWARE)
+        if ((pixels != NULL) && !swReadTexturePixels(id, width, height, glFormat, glType, pixels))
+        {
+            RL_FREE(pixels);
+            pixels = NULL;
+        }
+    #else
         glGetTexImage(GL_TEXTURE_2D, 0, glFormat, glType, pixels);
+    #endif
     }
     else TRACELOG(RL_LOG_WARNING, "TEXTURE: [ID %i] Data retrieval not suported for pixel format (%i)", id, format);
 
+    #if !defined(GRAPHICS_API_OPENGL_SOFTWARE)
     glBindTexture(GL_TEXTURE_2D, 0);
+    #endif
 #endif
 
 #if defined(GRAPHICS_API_OPENGL_ES2)
