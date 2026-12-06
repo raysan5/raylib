@@ -749,7 +749,7 @@ SWAPI void swDeleteTextures(int count, uint32_t *textures);
 SWAPI void swBindTexture(uint32_t id);
 SWAPI void swTexStorage2D(int width, int height, SWinternalformat format);
 SWAPI void swTexImage2D(int width, int height, SWformat format, SWtype type, const void *data);
-SWAPI bool swReadTexturePixels(uint32_t id, int width, int height, SWformat format, SWtype type, void *pixels);
+SWAPI void *swReadTexturePixels(uint32_t id, int width, int height, SWformat format, SWtype type); // Release with SW_FREE()
 SWAPI void swTexSubImage2D(GLint x, GLint y, GLsizei width, GLsizei height, GLenum format, GLenum type, const void *pixels);
 SWAPI void swTexParameteri(int param, int value);
 
@@ -773,6 +773,7 @@ SWAPI void swGetFramebufferAttachmentParameteriv(SWattachment attachment, SWatta
 
 #include <stdlib.h>         // Required for: malloc(), free()
 #include <stddef.h>         // Required for: NULL, size_t, uint8_t, uint16_t, uint32_t...
+#include <limits.h>         // Required for: INT_MAX
 #include <math.h>           // Required for: sinf(), cosf(), floorf(), fabsf(), sqrtf(), roundf()
 #include <string.h>         // Required for: memcpy()
 
@@ -4980,21 +4981,35 @@ void swTexImage2D(int width, int height, SWformat format, SWtype type, const voi
     (void)sw_texture_alloc(RLSW.boundTexture, data, width, height, pixelFormat);
 }
 
-bool swReadTexturePixels(uint32_t id, int width, int height, SWformat format, SWtype type, void *pixels)
+void *swReadTexturePixels(uint32_t id, int width, int height, SWformat format, SWtype type)
 {
+    if ((id >= (uint32_t)RLSW.texturePool.capacity) || (width <= 0) || (height <= 0)) return NULL;
+
     sw_texture_t *texture = sw_pool_get(&RLSW.texturePool, id);
-    if (!sw_is_texture_complete(texture) || (pixels == NULL) || (width <= 0) || (height <= 0)) return false;
-    if ((width != texture->width) || (height != texture->height)) return false;
+    if (!sw_is_texture_complete(texture) || (texture->allocSz <= 0)) return NULL;
+    if ((width != texture->width) || (height != texture->height)) return NULL;
 
     sw_pixelformat_t dstFormat = sw_pixel_get_format(format, type);
     sw_pixel_write_color_f writeColor = sw_pixel_get_write_color_func(dstFormat);
-    if ((texture->readColor == NULL) || (writeColor == NULL)) return false;
+    if ((texture->readColor == NULL) || (writeColor == NULL)) return NULL;
 
-    uint32_t pixelCount = (uint32_t)width*height;
+    size_t srcPixelSize = SW_PIXELFORMAT_SIZE[texture->format];
+    size_t dstPixelSize = SW_PIXELFORMAT_SIZE[dstFormat];
+    size_t maxPixels = (size_t)texture->allocSz/srcPixelSize;
+    if ((size_t)width > maxPixels/(size_t)height) return NULL;
+
+    size_t pixelCount = (size_t)width*height;
+    // Keep the result within the size limit used by rlGetPixelDataSize()
+    if (pixelCount > (INT_MAX - 1)/dstPixelSize) return NULL;
+
+    size_t size = pixelCount*dstPixelSize;
+    void *pixels = SW_MALLOC(size);
+    if (pixels == NULL) return NULL;
+
     if (dstFormat == texture->format)
     {
         // Copy the texture in its stored row and channel order
-        memcpy(pixels, texture->pixels, (size_t)pixelCount*SW_PIXELFORMAT_SIZE[dstFormat]);
+        memcpy(pixels, texture->pixels, size);
     }
     else
     {
@@ -5006,7 +5021,7 @@ bool swReadTexturePixels(uint32_t id, int width, int height, SWformat format, SW
         }
     }
 
-    return true;
+    return pixels;
 }
 
 void swTexSubImage2D(GLint x, GLint y, GLsizei width, GLsizei height, GLenum format, GLenum type, const void *pixels)

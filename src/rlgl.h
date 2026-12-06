@@ -3702,9 +3702,7 @@ void *rlReadTexturePixels(unsigned int id, int width, int height, int format)
     void *pixels = NULL;
 
 #if defined(GRAPHICS_API_OPENGL_11) || defined(GRAPHICS_API_OPENGL_33)
-    #if defined(GRAPHICS_API_OPENGL_SOFTWARE)
-    if ((id == 0) || (width <= 0) || (height <= 0)) return NULL;
-    #else
+    #if !defined(GRAPHICS_API_OPENGL_SOFTWARE)
     glBindTexture(GL_TEXTURE_2D, id);
 
     // NOTE: Using texture id, some texture info can be retrieved (but not on OpenGL ES 2.0)
@@ -3723,18 +3721,14 @@ void *rlReadTexturePixels(unsigned int id, int width, int height, int format)
 
     unsigned int glInternalFormat, glFormat, glType;
     rlGetGlTextureFormats(format, &glInternalFormat, &glFormat, &glType);
-    unsigned int size = rlGetPixelDataSize(width, height, format);
 
     if ((glInternalFormat != 0) && (format < RL_PIXELFORMAT_COMPRESSED_DXT1_RGB))
     {
-        pixels = RL_CALLOC(size, 1);
     #if defined(GRAPHICS_API_OPENGL_SOFTWARE)
-        if ((pixels != NULL) && !swReadTexturePixels(id, width, height, glFormat, glType, pixels))
-        {
-            RL_FREE(pixels);
-            pixels = NULL;
-        }
+        pixels = swReadTexturePixels(id, width, height, glFormat, glType);
     #else
+        unsigned int size = rlGetPixelDataSize(width, height, format);
+        pixels = RL_CALLOC(size, 1);
         glGetTexImage(GL_TEXTURE_2D, 0, glFormat, glType, pixels);
     #endif
     }
