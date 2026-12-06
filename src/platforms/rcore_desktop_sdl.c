@@ -123,6 +123,34 @@ extern CoreData CORE;                   // Global CORE state context
 
 static PlatformData platform = { 0 };   // Platform specific data
 
+#if defined(USING_VERSION_SDL3)
+// Update screen size (window size in points), render size (framebuffer size in pixels) and the scale between them
+// NOTE: SDL3 reports window sizes in points and the framebuffer in pixels, that differ on a high pixel density display
+// (SDL_WINDOW_HIGH_PIXEL_DENSITY, requested by FLAG_WINDOW_HIGHDPI): drawing coordinates are points, scaled to the
+// framebuffer pixels by screenScale, as PLATFORM_DESKTOP_GLFW does on macOS; without high pixel density both sizes match
+// Returns false if the window has no size (minimized), leaving previous values
+static bool UpdateWindowSizeSDL3(void)
+{
+    int screenWidth = 0;
+    int screenHeight = 0;
+    int renderWidth = 0;
+    int renderHeight = 0;
+    SDL_GetWindowSize(platform.window, &screenWidth, &screenHeight);
+    SDL_GetWindowSizeInPixels(platform.window, &renderWidth, &renderHeight);
+    if ((screenWidth <= 0) || (screenHeight <= 0) || (renderWidth <= 0) || (renderHeight <= 0)) return false;
+
+    CORE.Window.screen.width = screenWidth;
+    CORE.Window.screen.height = screenHeight;
+    CORE.Window.render.width = renderWidth;
+    CORE.Window.render.height = renderHeight;
+    CORE.Window.currentFbo.width = renderWidth;
+    CORE.Window.currentFbo.height = renderHeight;
+    CORE.Window.screenScale = MatrixScale((float)renderWidth/(float)screenWidth, (float)renderHeight/(float)screenHeight, 1.0f);
+
+    return true;
+}
+#endif
+
 static const KeyboardKey mapScancodeToKey[SCANCODE_MAPPED_NUM] = {
     KEY_NULL,           // SDL_SCANCODE_UNKNOWN
     0,
@@ -1543,6 +1571,22 @@ void PollInputEvents(void)
             #endif
                     case SDL_WINDOWEVENT_RESIZED:
                     case SDL_WINDOWEVENT_SIZE_CHANGED:
+                    #if defined(USING_VERSION_SDL3)
+                    case SDL_EVENT_WINDOW_DISPLAY_SCALE_CHANGED:
+                    {
+                        // SDL3 reports the new window size in points (SDL_EVENT_WINDOW_RESIZED) and in pixels
+                        // (SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED) as separate events: both sizes are read again from the window
+                        if (UpdateWindowSizeSDL3())
+                        {
+                            SetupViewport(CORE.Window.render.width, CORE.Window.render.height);
+                            CORE.Window.resizedLastFrame = true;
+
+                        #if defined(GRAPHICS_API_OPENGL_SOFTWARE)
+                            swResize(CORE.Window.render.width, CORE.Window.render.height);
+                        #endif
+                        }
+                    } break;
+                    #else
                     {
                         const int width = event.window.data1;
                         const int height = event.window.data2;
@@ -1584,6 +1628,7 @@ void PollInputEvents(void)
                         swResize(width, height);
                         #endif
                     } break;
+                    #endif
 
                     case SDL_WINDOWEVENT_ENTER: CORE.Input.Mouse.cursorOnScreen = true; break;
                     case SDL_WINDOWEVENT_LEAVE: CORE.Input.Mouse.cursorOnScreen = false; break;
@@ -2082,10 +2127,16 @@ int InitPlatform(void)
         CORE.Window.display.width = displayMode.w;
         CORE.Window.display.height = displayMode.h;
 
-        CORE.Window.render.width = CORE.Window.screen.width;
-        CORE.Window.render.height = CORE.Window.screen.height;
-        CORE.Window.currentFbo.width = CORE.Window.render.width;
-        CORE.Window.currentFbo.height = CORE.Window.render.height;
+#if defined(USING_VERSION_SDL3)
+        // NOTE: The viewport is set up by InitWindow() once rlgl is initialized, with the render size read here
+        if (!UpdateWindowSizeSDL3())
+#endif
+        {
+            CORE.Window.render.width = CORE.Window.screen.width;
+            CORE.Window.render.height = CORE.Window.screen.height;
+            CORE.Window.currentFbo.width = CORE.Window.render.width;
+            CORE.Window.currentFbo.height = CORE.Window.render.height;
+        }
 
         TRACELOG(LOG_INFO, "DISPLAY: Device initialized successfully %s",
             FLAG_IS_SET(CORE.Window.flags, FLAG_WINDOW_HIGHDPI)? "(HighDPI)" : "");
