@@ -4712,8 +4712,6 @@ static Model LoadOBJ(const char *fileName)
 
     if (mats > 0) 
     {
-        //ProcessMaterialsOBJ(model.materials, objMaterials, objMaterialCount);
-        
         // Process obj materials
         for (int m = 0; m < matCount; m++)
         {
