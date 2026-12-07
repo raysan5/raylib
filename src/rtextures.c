@@ -4189,87 +4189,11 @@ void ImageDrawImage(Image *dst, Image src, int posX, int posY, Color tint)
 // NOTE: Rotation applied from top-left corner as origin (same as DrawTexturEx())
 void ImageDrawImageEx(Image *dst, Image src, Vector2 position, float rotation, float scale, Color tint)
 {
-    // Security checks to avoid program crash
-    if ((dst == NULL) || (dst->data == NULL) || (dst->width <= 0) || (dst->height <= 0) || (src.width <= 0) || (src.height <= 0)) return;
+    Rectangle srcRec = { 0.0f, 0.0f, (float)src.width, (float)src.height };
+    Rectangle dstRec = { position.x, position.y, (float)src.width*scale, (float)src.height*scale };
+    Vector2 origin = { 0.0f, 0.0f };
 
-    float cosA = cosf(rotation*DEG2RAD);
-    float sinA = sinf(rotation*DEG2RAD);
-
-    // Rotate around the source image top-left corner
-    float cornersX[4] = { 0.0f, src.width*scale, src.width*scale, 0.0f };
-    float cornersY[4] = { 0.0f, 0.0f, src.height*scale, src.height*scale };
-
-    float minX = 65536;
-    float minY = 65536;
-    float maxX = -65536;
-    float maxY = -65536;
-
-    // Calculate the rotated bounding box
-    for (int i = 0; i < 4; i++)
-    {
-        float rx = cornersX[i]*cosA - cornersY[i]*sinA;
-        float ry = cornersX[i]*sinA + cornersY[i]*cosA;
-
-        rx += position.x;
-        ry += position.y;
-
-        if (rx < minX) minX = rx;
-        if (ry < minY) minY = ry;
-        if (rx > maxX) maxX = rx;
-        if (ry > maxY) maxY = ry;
-    }
-
-    int x0 = (int)floorf(minX);
-    int y0 = (int)floorf(minY);
-    int x1 = (int)ceilf(maxX);
-    int y1 = (int)ceilf(maxY);
-
-    // Limit drawing to destination bounds
-    if (x0 < 0) x0 = 0;
-    if (y0 < 0) y0 = 0;
-    if (x1 > dst->width) x1 = dst->width;
-    if (y1 > dst->height) y1 = dst->height;
-
-    // Safety check
-    if ((x0 >= x1) || (y0 >= y1)) return;
-
-    for (int y = y0; y < y1; y++)
-    {
-        for (int x = x0; x < x1; x++)
-        {
-            // Destination pixel center relative to image position
-            float dx = (x + 0.5f) - position.x;
-            float dy = (y + 0.5f) - position.y;
-
-            // Inverse-rotate into the scaled source space
-            float sx = dx*cosA + dy*sinA;
-            float sy = -dx*sinA + dy*cosA;
-
-            // Revert scaling
-            sx /= scale;
-            sy /= scale;
-
-            // Skip pixels outside the source image
-            if ((sx < 0.0f) || (sy < 0.0f) || (sx >= src.width) || (sy >= src.height)) continue;
-
-            // Nearest-neighbor source sampling
-            int srcX = (int)sx;
-            int srcY = (int)sy;
-
-            Color srcColor = GetImageColor(src, srcX, srcY);
-
-            // Skip fully transparent pixels
-            if (srcColor.a == 0) continue;
-
-            // Read destination pixel and blend source over it, applying tint
-            // NOTE: ColorAlphaBlend() takes destination alpha into account,
-            // same as ImageDrawImagePro(), required to draw on transparent images
-            Color dstColor = GetImageColor(*dst, x, y);
-
-            // NOTE: Let pixel drawing manage format conversion
-            ImageDrawPixel(dst, x, y, ColorAlphaBlend(dstColor, srcColor, tint));
-        }
-    }
+    ImageDrawImagePro(dst, src, srcRec, dstRec, origin, rotation, tint);
 }
 
 // Draw a part of an image defined by a rectangle within an image
