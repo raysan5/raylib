@@ -107,7 +107,6 @@ typedef enum MONITOR_DPI_TYPE {
 #ifndef XUSER_MAX_COUNT
     #define XUSER_MAX_COUNT                 4
     #define XINPUT_FLAG_GAMEPAD             0x00000001
-    #define XINPUT_DEVSUBTYPE_GAMEPAD       0x01
 
     #define XINPUT_GAMEPAD_DPAD_UP          0x0001
     #define XINPUT_GAMEPAD_DPAD_DOWN        0x0002
@@ -163,13 +162,6 @@ typedef enum MONITOR_DPI_TYPE {
 // XInput 1.4 (Win8+) constants missing from older xinput.h headers
 #ifndef XINPUT_CAPS_WIRELESS
     #define XINPUT_CAPS_WIRELESS            0x0002
-    #define XINPUT_DEVSUBTYPE_WHEEL         0x02
-    #define XINPUT_DEVSUBTYPE_ARCADE_STICK  0x03
-    #define XINPUT_DEVSUBTYPE_FLIGHT_STICK  0x04
-    #define XINPUT_DEVSUBTYPE_DANCE_PAD     0x05
-    #define XINPUT_DEVSUBTYPE_GUITAR        0x06
-    #define XINPUT_DEVSUBTYPE_DRUM_KIT      0x08
-    #define XINPUT_DEVSUBTYPE_ARCADE_PAD    0x13
 #endif
 
 //----------------------------------------------------------------------------------
@@ -206,6 +198,7 @@ typedef struct {
 
     // Xinput data
     HDEVNOTIFY deviceNotify;
+    double gamepadVibrationEndTime[MAX_GAMEPADS];
 
     int previousRenderWidth;
     int previousRenderHeight;
@@ -581,7 +574,8 @@ static void LoadWin32FunctionPointers(void)
     }
 
     // Load the newest version of XInput that's available
-    const LPCWSTR xinputDllNames[] = {
+    const LPCWSTR xinputDllNames[] =
+    {
         L"xinput1_4.dll",
         L"xinput1_3.dll",
         L"xinput9_1_0.dll",
@@ -2011,7 +2005,26 @@ int SetGamepadMappings(const char *mappings)
 // Set gamepad vibration
 void SetGamepadVibration(int gamepad, float leftMotor, float rightMotor, float duration)
 {
-    TRACELOG(LOG_WARNING, "SetGamepadVibration not implemented");
+    if (leftMotor < 0.0f) leftMotor = 0.0f;
+    if (leftMotor > 1.0f) leftMotor = 1.0f;
+    if (rightMotor < 0.0f) rightMotor = 0.0f;
+    if (rightMotor > 1.0f) rightMotor = 1.0f;
+    if (duration > MAX_GAMEPAD_VIBRATION_TIME) duration = MAX_GAMEPAD_VIBRATION_TIME;
+    if (duration <= 0.0f)
+    {
+        duration = 0.0f;
+        leftMotor = 0.0f;
+        rightMotor = 0.0f;
+    }
+
+    if ((gamepad >= 0) && (gamepad < MAX_GAMEPADS) && (gamepad < XUSER_MAX_COUNT) && CORE.Input.Gamepad.ready[gamepad] && (pXInputSetState != NULL))
+    {
+        XINPUT_VIBRATION vibration = { (WORD)(leftMotor*65535.0f), (WORD)(rightMotor*65535.0f) };
+        pXInputSetState(gamepad, &vibration);
+
+        if (((vibration.wLeftMotorSpeed > 0) || (vibration.wRightMotorSpeed > 0)) && (duration > 0.0f)) platform.gamepadVibrationEndTime[gamepad] = GetTime() + (double)duration;
+        else platform.gamepadVibrationEndTime[gamepad] = 0.0;
+    }
 }
 
 // Set mouse position XY
@@ -2070,7 +2083,14 @@ void PollInputEvents(void)
 
     // Reset last gamepad button/axis registered state
     CORE.Input.Gamepad.lastButtonPressed = 0; // GAMEPAD_BUTTON_UNKNOWN
-    //CORE.Input.Gamepad.axisCount = 0;
+    memcpy(&CORE.Input.Gamepad.previousButtonState, &CORE.Input.Gamepad.currentButtonState, sizeof(CORE.Input.Gamepad.previousButtonState));
+    memset(&CORE.Input.Gamepad.currentButtonState, 0, sizeof(CORE.Input.Gamepad.currentButtonState));
+    memset(&CORE.Input.Gamepad.axisState, 0, sizeof(CORE.Input.Gamepad.axisState));
+    for (int i = 0; i < MAX_GAMEPADS; i++)
+    {
+        CORE.Input.Gamepad.axisState[i][GAMEPAD_AXIS_LEFT_TRIGGER] = -1.0f;
+        CORE.Input.Gamepad.axisState[i][GAMEPAD_AXIS_RIGHT_TRIGGER] = -1.0f;
+    }
 
     // Register previous touch states
     for (int i = 0; i < MAX_TOUCH_POINTS; i++) CORE.Input.Touch.previousTouchState[i] = CORE.Input.Touch.currentTouchState[i];
@@ -2129,16 +2149,7 @@ void PollInputEvents(void)
         platform.previousRenderHeight = CORE.Window.render.height;
     }
 
-    memcpy(&CORE.Input.Gamepad.previousButtonState, &CORE.Input.Gamepad.currentButtonState, sizeof(CORE.Input.Gamepad.previousButtonState));
-    memset(&CORE.Input.Gamepad.currentButtonState, 0, sizeof(CORE.Input.Gamepad.currentButtonState));
-    memset(&CORE.Input.Gamepad.axisState, 0, sizeof(CORE.Input.Gamepad.axisState));
-    for (int i = 0; i < MAX_GAMEPADS; i++)
-    {
-        CORE.Input.Gamepad.axisState[i][GAMEPAD_AXIS_LEFT_TRIGGER] = -1.0f;
-        CORE.Input.Gamepad.axisState[i][GAMEPAD_AXIS_RIGHT_TRIGGER] = -1.0f;
-    }
-
-    if (pXInputGetState != NULL)
+    if ((pXInputGetState != NULL) && !FLAG_IS_SET(CORE.Window.flags, FLAG_WINDOW_UNFOCUSED))
     {
         for (int i = 0; (i < MAX_GAMEPADS) && (i < XUSER_MAX_COUNT); i++)
         {
@@ -2151,9 +2162,12 @@ void PollInputEvents(void)
                     // Device is no longer connected; clear its state to zero
                     CORE.Input.Gamepad.ready[i] = false;
                     CORE.Input.Gamepad.axisCount[i] = 0;
-                    CORE.Input.Gamepad.axisCount[i] = 0;
                     memset(&CORE.Input.Gamepad.name[i], 0, sizeof(CORE.Input.Gamepad.name[i]));
                     memset(&CORE.Input.Gamepad.previousButtonState[i], 0, sizeof(CORE.Input.Gamepad.previousButtonState[i]));
+
+                    platform.gamepadVibrationEndTime[i] = 0.0;
+
+                    TRACELOG(LOG_INFO, "WIN32: XInput gamepad at index %d has been disconnected", i);
                 }
                 else if (error == ERROR_SUCCESS)
                 {
@@ -2193,7 +2207,30 @@ void PollInputEvents(void)
                     CORE.Input.Gamepad.currentButtonState[i][GAMEPAD_BUTTON_RIGHT_TRIGGER_2] = (bRightTrigger > XINPUT_GAMEPAD_TRIGGER_THRESHOLD);
                     CORE.Input.Gamepad.axisState[i][GAMEPAD_AXIS_LEFT_TRIGGER] = bLeftTrigger/127.5f - 1.0f;
                     CORE.Input.Gamepad.axisState[i][GAMEPAD_AXIS_RIGHT_TRIGGER] = bRightTrigger/127.5f - 1.0f;
+
+                    for (int b = 1; b < MAX_GAMEPAD_BUTTONS; b++)
+                    {
+                        if (CORE.Input.Gamepad.currentButtonState[i][b])
+                        {
+                            CORE.Input.Gamepad.lastButtonPressed = b;
+                            break;
+                        }
+                    }
                 }
+            }
+        }
+    }
+
+    if (pXInputSetState != NULL)
+    {
+        double time = GetTime();
+        for (int i = 0; (i < MAX_GAMEPADS) && (i < XUSER_MAX_COUNT); i++)
+        {
+            if (CORE.Input.Gamepad.ready[i] && (platform.gamepadVibrationEndTime[i] != 0.0) && (time >= platform.gamepadVibrationEndTime[i]))
+            {
+                XINPUT_VIBRATION vibration = { 0, 0 };
+                pXInputSetState(i, &vibration);
+                platform.gamepadVibrationEndTime[i] = 0.0;
             }
         }
     }
@@ -2600,6 +2637,12 @@ int InitPlatform(void)
 // Close platform
 void ClosePlatform(void)
 {
+    if (platform.deviceNotify != NULL)
+    {
+        UnregisterDeviceNotification(platform.deviceNotify);
+        platform.deviceNotify = NULL;
+    }
+
     // Clear required platform data
     if (platform.hwnd)
     {
@@ -2635,13 +2678,21 @@ void ClosePlatform(void)
     // Unload XInput
     if (xinput != NULL)
     {
+        if (pXInputSetState != NULL)
+        {
+            // Before freeing the XInput library, stop all controller vibration
+            for (int i = 0; (i < MAX_GAMEPADS) && (i < XUSER_MAX_COUNT); i++)
+            {
+                if (CORE.Input.Gamepad.ready[i])
+                {
+                    XINPUT_VIBRATION vibration = { 0, 0 };
+                    pXInputSetState(i, &vibration);
+                }
+            }
+        }
+
         FreeLibrary(xinput);
         xinput = NULL;
-    }
-    if (platform.deviceNotify != NULL)
-    {
-        UnregisterDeviceNotification(platform.deviceNotify);
-        platform.deviceNotify = NULL;
     }
 
     if (platform.monitors != NULL)
@@ -3040,19 +3091,7 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lpara
         case WM_DEVICECHANGE:
         {
             DEV_BROADCAST_HDR *dbh = (DEV_BROADCAST_HDR *)lparam;
-            if ((dbh != NULL) && (dbh->dbch_devicetype == DBT_DEVTYP_DEVICEINTERFACE))
-            {
-                if (wparam == DBT_DEVICEARRIVAL)
-                {
-                    TRACELOG(LOG_INFO, "WIN32: HID device connected!\n");
-                    DetectGamepads();
-                }
-                else if (wparam == DBT_DEVICEREMOVECOMPLETE)
-                {
-                    TRACELOG(LOG_INFO, "WIN32: HID device disconnected!\n");
-                    DetectGamepads();
-                }
-            }
+            if ((dbh != NULL) && (dbh->dbch_devicetype == DBT_DEVTYP_DEVICEINTERFACE) && (wparam == DBT_DEVICEARRIVAL)) DetectGamepads();
             result = DefWindowProcW(hwnd, msg, wparam, lparam);
         } break;
 
@@ -3207,7 +3246,7 @@ static void DetectGamepads(void)
 {
     if (pXInputGetCapabilities == NULL) return;
 
-    for (int i = 0; (i < MAX_GAMEPADS) && (i < XUSER_MAX_COUNT); ++i)
+    for (int i = 0; (i < MAX_GAMEPADS) && (i < XUSER_MAX_COUNT); i++)
     {
         if (!CORE.Input.Gamepad.ready[i])
         {
@@ -3216,12 +3255,14 @@ static void DetectGamepads(void)
             {
                 CORE.Input.Gamepad.ready[i] = true;
 
-                if (capabilities.Flags & XINPUT_CAPS_WIRELESS) strcpy(CORE.Input.Gamepad.name[i], "Wireless Xbox Controller");
+                if ((capabilities.Flags & XINPUT_CAPS_WIRELESS) != 0) strcpy(CORE.Input.Gamepad.name[i], "Wireless Xbox Controller");
                 else strcpy(CORE.Input.Gamepad.name[i], "Xbox Controller");
 
                 CORE.Input.Gamepad.axisCount[i] = 6;
                 CORE.Input.Gamepad.axisState[i][GAMEPAD_AXIS_LEFT_TRIGGER] = -1.0f;
                 CORE.Input.Gamepad.axisState[i][GAMEPAD_AXIS_RIGHT_TRIGGER] = -1.0f;
+
+                TRACELOG(LOG_INFO, "WIN32: XInput gamepad connected and registered at index %d", i);
             }
         }
     }
