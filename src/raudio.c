@@ -434,9 +434,9 @@ static const char *GetFileExtension(const char *fileName);          // Get point
 static const char *GetFileName(const char *filePath);               // Get pointer to filename for a path string
 static const char *GetFileNameWithoutExt(const char *filePath);     // Get filename string without extension (uses static string)
 
-static unsigned char *LoadFileData(const char *fileName, int *dataSize);    // Load file data as byte array (read)
-static void UnloadFileData(unsigned char *data);                     // Unload file data allocated by LoadFileData()
-static bool SaveFileData(const char *fileName, void *data, int dataSize);   // Save data to file from byte array (write)
+static unsigned char *LoadFileData(const char *fileName, int *dataSize); // Load file data as byte array (read)
+static void UnloadFileData(unsigned char *data);                    // Unload file data allocated by LoadFileData()
+static bool SaveFileData(const char *fileName, void *data, int dataSize); // Save data to file from byte array (write)
 static bool SaveFileText(const char *fileName, char *text);         // Save text data to file (write), string must be '\0' terminated
 #endif
 
@@ -783,6 +783,7 @@ void UntrackAudioBuffer(AudioBuffer *buffer)
 //----------------------------------------------------------------------------------
 
 // Load wave data from file
+// NOTE: Dependant on [rcore]: LoadFileData(), GetFileExtension()
 Wave LoadWave(const char *fileName)
 {
     Wave wave = { 0 };
@@ -800,7 +801,6 @@ Wave LoadWave(const char *fileName)
 }
 
 // Load wave from memory buffer, fileType refers to extension: i.e. ".wav"
-// WARNING: File extension must be provided in lower-case
 Wave LoadWaveFromMemory(const char *fileType, const unsigned char *fileData, int dataSize)
 {
     Wave wave = { 0 };
@@ -1065,6 +1065,7 @@ void UpdateSound(Sound sound, const void *data, int frameCount)
 }
 
 // Export wave data to file
+// NOTE: Dependant on [rcore]: SaveFileData(), IsFileExtension()
 bool ExportWave(Wave wave, const char *fileName)
 {
     bool result = false;
@@ -1123,6 +1124,7 @@ bool ExportWave(Wave wave, const char *fileName)
 }
 
 // Export wave sample data to code (.h)
+// NOTE: Dependant on [rcore]: SaveFileText()
 bool ExportWaveAsCode(Wave wave, const char *fileName)
 {
     bool result = false;

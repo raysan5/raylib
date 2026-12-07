@@ -70,7 +70,6 @@
 #include <string.h>             // Required for: strlen() [Used in ImageTextEx()], strcmp() [Used in LoadImageFromMemory()/LoadImageAnimFromMemory()/ExportImageToMemory()]
 #include <math.h>               // Required for: fabsf() [Used in DrawTextureRec()]
 #include <stdio.h>              // Required for: sprintf() [Used in ExportImageAsCode()]
-#include <limits.h>             // Required for: INT_MAX
 
 // Support only desired texture formats on stb_image
 #if !SUPPORT_FILEFORMAT_BMP
@@ -270,6 +269,7 @@ static Vector4 *LoadImageDataNormalized(Image image);       // Load pixel data f
 // Module Functions Definition
 //----------------------------------------------------------------------------------
 // Load image from file into CPU memory (RAM)
+// NOTE: Dependant on [rcore]: LoadFileData(), UnloadFileData(), GetFileExtension()
 Image LoadImage(const char *fileName)
 {
     Image image = { 0 };
@@ -303,6 +303,7 @@ Image LoadImage(const char *fileName)
 }
 
 // Load an image from RAW file data
+// NOTE: Dependant on [rcore]: LoadFileData(), UnloadFileData()
 Image LoadImageRaw(const char *fileName, int width, int height, int format, int headerSize)
 {
     Image image = { 0 };
@@ -339,6 +340,7 @@ Image LoadImageRaw(const char *fileName, int width, int height, int format, int 
 //  - Number of frames is returned through 'frames' parameter
 //  - All frames are returned in RGBA format
 //  - Frames delay data is discarded
+// NOTE: Dependant on [rcore]: LoadFileData(), UnloadFileData(), IsFileExtension()
 Image LoadImageAnim(const char *fileName, int *frames)
 {
     Image image = { 0 };
@@ -646,11 +648,16 @@ void UnloadImage(Image image)
 
 // Export image data to file
 // NOTE: File format depends on fileName extension
+// NOTE: Dependant on [rcore]: SaveFileData()
 bool ExportImage(Image image, const char *fileName)
 {
     int result = 0;
 
     if ((image.width == 0) || (image.height == 0) || (image.data == NULL)) return result; // Security check
+    
+    // WARNING: Path to fileName should be validated to make sure it exists before saving the image,
+    // but it creates a dependency on rcore module... probably at this point not that concerning, 
+    // considering all file-system functionality (SaveFileData()) has already been moved to rcore module...
 
 #if SUPPORT_IMAGE_EXPORT
     int channels = 4;
@@ -778,6 +785,7 @@ unsigned char *ExportImageToMemory(Image image, const char *fileType, int *dataS
 }
 
 // Export image as code file (.h) defining an array of bytes
+// NOTE: Dependant on [rcore]: SaveFileText(), GetFileNameWithoutExt()
 bool ExportImageAsCode(Image image, const char *fileName)
 {
     bool result = false;
