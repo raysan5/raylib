@@ -3090,6 +3090,7 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lpara
         case WM_MOUSEHWHEEL: CORE.Input.Mouse.currentWheelMove.x -= ((float)GET_WHEEL_DELTA_WPARAM(wparam))/WHEEL_DELTA; break;
         case WM_DEVICECHANGE:
         {
+            // If any HID device is connected, see if it's an XInput-based gamepad
             DEV_BROADCAST_HDR *dbh = (DEV_BROADCAST_HDR *)lparam;
             if ((dbh != NULL) && (dbh->dbch_devicetype == DBT_DEVTYP_DEVICEINTERFACE) && (wparam == DBT_DEVICEARRIVAL)) DetectGamepads();
             result = DefWindowProcW(hwnd, msg, wparam, lparam);
