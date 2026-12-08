@@ -473,6 +473,7 @@ typedef double              GLclampd;
 #define glTexImage2D(tr, l, if, w, h, b, f, t, p)   swTexImage2D((w), (h), (f), (t), (p))
 #define glTexSubImage2D(tr, l, x, y, w, h, f, t, p) swTexSubImage2D((x), (y), (w), (h), (f), (t), (p));
 #define glTexParameteri(tr, pname, param)           swTexParameteri((pname), (param))
+#define glGetTexImage(tr, l, f, t, p)               swGetTexImage((f), (t), (p))
 
 // OpenGL GL_EXT_framebuffer_object
 #define glGenFramebuffers(c, v)                             swGenFramebuffers((c), (v))
@@ -495,7 +496,6 @@ typedef double              GLclampd;
 #define glShadeModel(X)                             ((void)(X))
 #define glFrontFace(X)                              ((void)(X))
 #define glDepthFunc(X)                              ((void)(X))
-#define glGetTexImage(X,Y,Z,W,A)                    ((void)(X),(void)(Y),(void)(Z),(void)(W),(void)(A))
 #define glNormal3f(X,Y,Z)                           ((void)(X),(void)(Y),(void)(Z))
 #define glNormal3fv(X)                              ((void)(X))
 #define glNormalPointer(X,Y,Z)                      ((void)(X),(void)(Y),(void)(Z))
@@ -750,6 +750,7 @@ SWAPI void swBindTexture(uint32_t id);
 SWAPI void swTexStorage2D(int width, int height, SWinternalformat format);
 SWAPI void swTexImage2D(int width, int height, SWformat format, SWtype type, const void *pixels);
 SWAPI void swTexSubImage2D(int x, int y, int width, int height, SWformat format, SWtype type, const void *pixels);
+SWAPI void swGetTexImage(SWformat format, SWtype type, const void *pixels);
 SWAPI void swTexParameteri(int param, int value);
 
 SWAPI void swGenFramebuffers(int count, uint32_t *framebuffers);
@@ -5056,6 +5057,18 @@ void swTexSubImage2D(int x, int y, int width, int height, SWformat format, SWtyp
     }
 
     RLSW.boundTexture->alpha = alphaFound? SW_PIXELFORMAT_ALPHA[srcPixelFormat] : SW_PIXEL_ALPHA_NONE;
+}
+
+// Get pixel data from currently bound texture
+void swGetTexImage(SWformat format, SWtype type, const void *data)
+{
+    // Get equivalent SW pixel format from GL format and data type
+    //sw_pixelformat_t pFormat = (sw_pixelformat_t)sw_pixel_get_format(format, type);
+    //sw_framebuffer_output_copy(data, RLSW.boundTexture, 0, 0, RLSW.boundTexture->width, RLSW.boundTexture->height, pFormat);
+
+    // Copy bound texture into data, fast path
+    // TODO: Review, it seems R-B channels are swapped?
+    sw_framebuffer_output_fast(data, RLSW.boundTexture);
 }
 
 void swTexParameteri(int param, int value)
