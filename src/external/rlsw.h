@@ -1019,7 +1019,7 @@ typedef struct sw_texture {
 typedef struct {
     sw_texture_t color;         // Default framebuffer color texture
 #if RLSW_DOUBLE_BUFFERING
-    sw_texture_t backColor; // Back buffer for multicore.
+    sw_texture_t backColor;     // Back buffer for multicore.
 #endif
     sw_texture_t depth;         // Default framebuffer depth texture
 } sw_default_framebuffer_t;
@@ -1030,13 +1030,13 @@ typedef struct {
 } sw_framebuffer_t;
 
 typedef struct {
-    void *data;             // Flat storage [capacity*stride] bytes
-    uint8_t *gen;           // Generation per slot [capacity]
-    uint32_t *freeList;     // Free indices stack [capacity]
-    int freeCount;
-    int watermark;          // Next blank index (starts at 1, skips 0)
-    int capacity;
-    size_t stride;
+    void *data;                 // Flat storage [capacity*stride] bytes
+    uint8_t *gen;               // Generation per slot [capacity]
+    uint32_t *freeList;         // Free indices stack [capacity]
+    int freeCount;              // Free indices count
+    int watermark;              // Next blank index (starts at 1, skips 0)
+    int capacity;               // Pool maximum capacity
+    size_t stride;              // Pool entries stride
 } sw_pool_t;
 
 // Graphic context data structure
@@ -1055,57 +1055,57 @@ typedef struct {
     float scClipMax[2];                     // Scissor rectangle maximum renderable point in clip space
 
     struct {
-        sw_vertex_t buffer[SW_MAX_CLIPPED_POLYGON_VERTICES];    // Buffer used for storing primitive vertices, used for processing and rendering
-        int vertexCount;                                        // Number of vertices in the primtive buffer
-        float color[4];                                         // Current color for the next pushed vertex
-        float texcoord[2];                                      // Current texture coordinates for the next push vertex
-        bool hasColorAlpha;                                     // Flag indicating whether the current primitive contains transparency
+        sw_vertex_t buffer[SW_MAX_CLIPPED_POLYGON_VERTICES]; // Buffer used for storing primitive vertices, used for processing and rendering
+        int vertexCount;                    // Number of vertices in the primtive buffer
+        float color[4];                     // Current color for the next pushed vertex
+        float texcoord[2];                  // Current texture coordinates for the next push vertex
+        bool hasColorAlpha;                 // Flag indicating whether the current primitive contains transparency
     } primitive;
 
     struct {
-        float *positions;
-        float *texcoords;
-        uint8_t *colors;
+        float *positions;                   // Positions data
+        float *texcoords;                   // Texture coordinates data
+        uint8_t *colors;                    // Colors data
     } array;
 
-    SWdraw drawMode;                                            // Current primitive mode (e.g., lines, triangles)
-    SWpoly polyMode;                                            // Current polygon filling mode (e.g., lines, triangles)
-    float pointRadius;                                          // Rasterized point radius
-    float lineWidth;                                            // Rasterized line width
+    SWdraw drawMode;                        // Current primitive mode (e.g., lines, triangles)
+    SWpoly polyMode;                        // Current polygon filling mode (e.g., lines, triangles)
+    float pointRadius;                      // Rasterized point radius
+    float lineWidth;                        // Rasterized line width
 
-    sw_matrix_t stackProjection[RLSW_MAX_PROJECTION_STACK_SIZE];  // Projection matrix stack for push/pop operations
-    sw_matrix_t stackModelview[RLSW_MAX_MODELVIEW_STACK_SIZE];    // Modelview matrix stack for push/pop operations
-    sw_matrix_t stackTexture[RLSW_MAX_TEXTURE_STACK_SIZE];        // Texture matrix stack for push/pop operations
-    uint32_t stackProjectionCounter;                            // Counter for matrix stack operations
-    uint32_t stackModelviewCounter;                             // Counter for matrix stack operations
-    uint32_t stackTextureCounter;                               // Counter for matrix stack operations
-    SWmatrix currentMatrixMode;                                 // Current matrix mode (e.g., sw_MODELVIEW, sw_PROJECTION)
-    sw_matrix_t *currentMatrix;                                 // Pointer to the currently used matrix according to the mode
-    sw_matrix_t matMVP;                                         // Model view projection matrix, calculated and used internally
-#ifdef SW_HAS_ESP_DSP
-    float matMVP_rm[16];                                        // Row-major MVP, kept in sync for esp-dsp dspm_mult_4x4x1_f32 vertex transform
-#endif
-    bool isDirtyMVP;                                            // Indicates if the MVP matrix should be rebuilt
+    sw_matrix_t stackProjection[RLSW_MAX_PROJECTION_STACK_SIZE]; // Projection matrix stack for push/pop operations
+    sw_matrix_t stackModelview[RLSW_MAX_MODELVIEW_STACK_SIZE]; // Modelview matrix stack for push/pop operations
+    sw_matrix_t stackTexture[RLSW_MAX_TEXTURE_STACK_SIZE]; // Texture matrix stack for push/pop operations
+    uint32_t stackProjectionCounter;        // Counter for matrix stack operations
+    uint32_t stackModelviewCounter;         // Counter for matrix stack operations
+    uint32_t stackTextureCounter;           // Counter for matrix stack operations
+    SWmatrix currentMatrixMode;             // Current matrix mode (e.g., sw_MODELVIEW, sw_PROJECTION)
+    sw_matrix_t *currentMatrix;             // Pointer to the currently used matrix according to the mode
+    sw_matrix_t matMVP;                     // Model view projection matrix, calculated and used internally
+#ifdef SW_HAS_ESP_DSP                       
+    float matMVP_rm[16];                    // Row-major MVP, kept in sync for esp-dsp dspm_mult_4x4x1_f32 vertex transform
+#endif                                      
+    bool isDirtyMVP;                        // Indicates if the MVP matrix should be rebuilt
 
-    sw_handle_t boundFramebufferId;                             // Framebuffer currently bound
-    sw_texture_t *colorBuffer;                                  // Color buffer currently bound
-    // NOTE: don't need backBuffer because it's already in the sw_default_framebuffer_t struct.
-    sw_texture_t *depthBuffer;                                  // Depth buffer currently bound
-    sw_pool_t framebufferPool;                                  // Framebuffer object pool
+    sw_handle_t boundFramebufferId;         // Framebuffer currently bound
+    sw_texture_t *colorBuffer;              // Color buffer currently bound
+    // NOTE: backBuffer is not needed because it's already in the sw_default_framebuffer_t struct
+    sw_texture_t *depthBuffer;              // Depth buffer currently bound
+    sw_pool_t framebufferPool;              // Framebuffer object pool
 
-    sw_texture_t *boundTexture;                                 // Texture currently bound
-    sw_pool_t texturePool;                                      // Texture object pool
+    sw_texture_t *boundTexture;             // Texture currently bound
+    sw_pool_t texturePool;                  // Texture object pool
 
-    SWfactor srcFactor;                                         // Source blending factor
-    SWfactor dstFactor;                                         // Destination bleending factor
-    uint32_t blendFlags;                                        // Flags about the current blend mode
-    sw_blend_f blendFunc;                                       // Source blend function
+    SWfactor srcFactor;                     // Source blending factor
+    SWfactor dstFactor;                     // Destination bleending factor
+    uint32_t blendFlags;                    // Flags about the current blend mode
+    sw_blend_f blendFunc;                   // Source blend function
 
-    SWface cullFace;                                            // Faces to cull
-    SWerrcode errCode;                                          // Last error code
+    SWface cullFace;                        // Faces to cull
+    SWerrcode errCode;                      // Last error code
 
-    uint32_t userState;                                         // User-defined pipeline state
-    uint32_t rasterState;                                       // Cleaned pipeline state for the rasterizer
+    uint32_t userState;                     // User-defined pipeline state
+    uint32_t rasterState;                   // Cleaned pipeline state for the rasterizer
 } sw_context_t;
 
 //----------------------------------------------------------------------------------
