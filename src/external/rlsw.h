@@ -748,8 +748,8 @@ SWAPI void swGenTextures(int count, uint32_t *textures);
 SWAPI void swDeleteTextures(int count, uint32_t *textures);
 SWAPI void swBindTexture(uint32_t id);
 SWAPI void swTexStorage2D(int width, int height, SWinternalformat format);
-SWAPI void swTexImage2D(int width, int height, SWformat format, SWtype type, const void *data);
-SWAPI void swTexSubImage2D(GLint x, GLint y, GLsizei width, GLsizei height, GLenum format, GLenum type, const void *pixels);
+SWAPI void swTexImage2D(int width, int height, SWformat format, SWtype type, const void *pixels);
+SWAPI void swTexSubImage2D(int x, int y, int width, int height, SWformat format, SWtype type, const void *pixels);
 SWAPI void swTexParameteri(int param, int value);
 
 SWAPI void swGenFramebuffers(int count, uint32_t *framebuffers);
@@ -4963,7 +4963,7 @@ void swTexStorage2D(int width, int height, SWinternalformat format)
     (void)sw_texture_alloc(RLSW.boundTexture, NULL, width, height, pixelFormat);
 }
 
-void swTexImage2D(int width, int height, SWformat format, SWtype type, const void *data)
+void swTexImage2D(int width, int height, SWformat format, SWtype type, const void *pixels)
 {
     if (sw_immediate_is_active())
     {
@@ -4976,10 +4976,10 @@ void swTexImage2D(int width, int height, SWformat format, SWtype type, const voi
     int pixelFormat = sw_pixel_get_format(format, type);
     if (pixelFormat <= SW_PIXELFORMAT_UNKNOWN) { RLSW.errCode = SW_INVALID_ENUM; return; }
 
-    (void)sw_texture_alloc(RLSW.boundTexture, data, width, height, pixelFormat);
+    (void)sw_texture_alloc(RLSW.boundTexture, pixels, width, height, pixelFormat);
 }
 
-void swTexSubImage2D(GLint x, GLint y, GLsizei width, GLsizei height, GLenum format, GLenum type, const void *pixels)
+void swTexSubImage2D(int x, int y, int width, int height, SWformat format, SWtype type, const void *pixels)
 {
     if (sw_immediate_is_active())
     {
