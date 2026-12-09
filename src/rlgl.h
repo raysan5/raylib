@@ -158,8 +158,13 @@
         #define GRAPHICS_API_OPENGL_33
 #endif
 
+// Software implementation uses OpenGL 1.1 functionality
+#if defined(GRAPHICS_API_OPENGL_SOFTWARE)
+    #define GRAPHICS_API_OPENGL_11
+#endif
+
 // Security check in case multiple GRAPHICS_API_OPENGL_* defined
-#if defined(GRAPHICS_API_OPENGL_11) || defined(GRAPHICS_API_OPENGL_SOFTWARE)
+#if defined(GRAPHICS_API_OPENGL_11)
     #if defined(GRAPHICS_API_OPENGL_21)
         #undef GRAPHICS_API_OPENGL_21
     #endif
@@ -172,11 +177,6 @@
     #if defined(GRAPHICS_API_OPENGL_ES2)
         #undef GRAPHICS_API_OPENGL_ES2
     #endif
-#endif
-
-// Software implementation uses OpenGL 1.1 functionality
-#if defined(GRAPHICS_API_OPENGL_SOFTWARE)
-    #define GRAPHICS_API_OPENGL_11
 #endif
 
 // OpenGL 2.1 uses most of OpenGL 3.3 Core functionality
@@ -844,10 +844,10 @@ RLAPI void rlLoadDrawQuad(void);     // Load and draw a quad
 #if defined(GRAPHICS_API_OPENGL_11)
     #if defined(GRAPHICS_API_OPENGL_SOFTWARE)
         #define RLSW_IMPLEMENTATION
-        #define SW_MALLOC(sz) RL_MALLOC(sz)
-        #define SW_CALLOC(n,sz) RL_CALLOC(n, sz)
-        #define SW_REALLOC(ptr, newSz) RL_REALLOC(ptr, newSz)
-        #define SW_FREE(ptr) RL_FREE(ptr)
+        #define SW_MALLOC(sz)           RL_MALLOC(sz)
+        #define SW_CALLOC(n,sz)         RL_CALLOC(n, sz)
+        #define SW_REALLOC(ptr, newSz)  RL_REALLOC(ptr, newSz)
+        #define SW_FREE(ptr)            RL_FREE(ptr)
         #include "external/rlsw.h"      // OpenGL 1.1 software implementation
     #else
         #if defined(__APPLE__)
