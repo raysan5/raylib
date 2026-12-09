@@ -467,7 +467,6 @@ static int mg_axisConvertTable[] = {
 };
 
 static KeyboardKey ConvertScancodeToKey(u32 keycode);
-void RemapMouseToTouch(int touchAction);
 
 // ---------------------------------------------------------------------------------
 // RGFW Callbacks (instead of the older polling)
@@ -658,16 +657,10 @@ static void RGFW_cb_mousebuttonfunc(const RGFW_event *e)
     if (e->button.state){
         CORE.Input.Mouse.currentButtonState[btn - 1] = 1;
         CORE.Input.Touch.currentTouchState[btn - 1] = 1;
-
-        // simulate touch with the mouse
-        RemapMouseToTouch(1);
     } else
     {
         CORE.Input.Mouse.currentButtonState[btn - 1] = 0;
         CORE.Input.Touch.currentTouchState[btn - 1] = 0;
-
-        // simulate touch with the mouse
-        RemapMouseToTouch(0);
     }
 }
 static void RGFW_cb_mouserawmotionfunc(const RGFW_event *e)
@@ -696,7 +689,10 @@ static void RGFW_cb_mouserawmotionfunc(const RGFW_event *e)
 
     // simulate touch with the mouse
     CORE.Input.Touch.currentPosition[0] = CORE.Input.Mouse.currentPosition;
-    RemapMouseToTouch(2);
+    // NOTE: Movement is only registered while touch point is down, so it never overrides a release
+    if ((CORE.Input.Touch.currentTouchState[0] != 0) &&
+        (Vector2Distance(CORE.Input.Touch.currentPosition[0], CORE.Input.Touch.previousPosition[0]) > 3.0f))
+        CORE.Input.Touch.currentTouchState[0] = 2; // ACTION: MOVE
 }
 static void RGFW_cb_mousemotionfunc(const RGFW_event *e)
 {
@@ -724,7 +720,10 @@ static void RGFW_cb_mousemotionfunc(const RGFW_event *e)
 
     // simulate touch with the mouse
     CORE.Input.Touch.currentPosition[0] = CORE.Input.Mouse.currentPosition;
-    RemapMouseToTouch(2);
+    // NOTE: Movement is only registered while touch point is down, so it never overrides a release
+    if ((CORE.Input.Touch.currentTouchState[0] != 0) &&
+        (Vector2Distance(CORE.Input.Touch.currentPosition[0], CORE.Input.Touch.previousPosition[0]) > 3.0f))
+        CORE.Input.Touch.currentTouchState[0] = 2; // ACTION: MOVE
 }
 static void RGFW_cb_keyfunc(const RGFW_keyEvent* e)
 {
@@ -1578,6 +1577,9 @@ void PollInputEvents(void)
     // Register previous touch states
     for (int i = 0; i < MAX_TOUCH_POINTS; i++) CORE.Input.Touch.previousTouchState[i] = CORE.Input.Touch.currentTouchState[i];
 
+    // Register previous touch positions
+    for (int i = 0; i < MAX_TOUCH_POINTS; i++) CORE.Input.Touch.previousPosition[i] = CORE.Input.Touch.currentPosition[i];
+
     // Map touch position to mouse position for convenience
     CORE.Input.Touch.currentPosition[0] = CORE.Input.Mouse.currentPosition;
 
@@ -2028,31 +2030,6 @@ static KeyboardKey ConvertScancodeToKey(u32 keycode)
     if (keycode > sizeof(RGFW_keyConvertTable)/sizeof(unsigned short)) return KEY_NULL;
 
     return (KeyboardKey)RGFW_keyConvertTable[keycode];
-}
-
-// Assign mouse input events to touches
-// NOTE: 0-TOUCH_ACTION_UP, 1-TOUCH_ACTION_DOWN, 2-TOUCH_ACTION_MOVE
-void RemapMouseToTouch(int touchAction)
-{
-#if SUPPORT_GESTURES_SYSTEM
-    if (touchAction < 0) return;
-
-    GestureEvent gestureEvent = { 0 };
-    gestureEvent.touchAction = touchAction;
-    gestureEvent.pointId[0] = 0;
-    gestureEvent.pointCount = 1;
-
-    // Register touch points position, only one point registered
-    if ((touchAction == 2) /*|| realTouch*/) gestureEvent.position[0] = CORE.Input.Touch.currentPosition[0];
-    else gestureEvent.position[0] = GetMousePosition();
-
-    // Normalize gesture event position to [0.0f..1.0f]
-    gestureEvent.position[0].x /= (float)GetScreenWidth();
-    gestureEvent.position[0].y /= (float)GetScreenHeight();
-
-    // Gesture data is sent to gestures-system for processing
-    ProcessGestureEvent(gestureEvent);
-#endif
 }
 
 // Helper functions for Time
