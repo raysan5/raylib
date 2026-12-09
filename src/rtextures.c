@@ -3381,6 +3381,7 @@ Color GetImageColor(Image image, int x, int y)
 // Image drawing functions
 //------------------------------------------------------------------------------------
 // Clear image background with given color
+// NOTE: Current implementation should be faster than alternatives
 void ImageClearBackground(Image *dst, Color color)
 {
     // Security check to avoid program crash
@@ -3404,6 +3405,7 @@ void ImageClearBackground(Image *dst, Color color)
 
 // Draw pixel within an image
 // NOTE: Compressed image formats not supported
+// TODO: Consider alpha blending? Currently just using src alpha
 void ImageDrawPixel(Image *dst, int x, int y, Color color)
 {
     // Security check to avoid program crash
