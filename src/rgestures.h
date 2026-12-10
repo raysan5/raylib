@@ -103,8 +103,8 @@ typedef enum {
 
 // Gesture event
 typedef struct {
-    int touchState[MAX_TOUCH_POINTS];
     int pointCount;
+    int touchState[MAX_TOUCH_POINTS];
     int pointId[MAX_TOUCH_POINTS];
     Vector2 position[MAX_TOUCH_POINTS];
 } GestureEvent;
@@ -321,7 +321,7 @@ void UpdateGestures(void)
         GESTURES.Hold.timeDuration = 0.0;
     }
 
-    if (pointCount > 0)                 // Touch down or move
+    if (pointCount > 0) // Touch down or move
     {
         GESTURES.Touch.moveDownPositionA = GESTURES.input.position[0];
 
@@ -380,7 +380,7 @@ void UpdateGestures(void)
 
         if (GESTURES.current == GESTURE_HOLD) GESTURES.Hold.timeDuration = downTime;
     }
-    else if (previousPointCount > 0)    // Touch up
+    else if (previousPointCount > 0) // Touch up
     {
         GESTURES.Touch.upPosition = GESTURES.input.position[0];
 
@@ -404,10 +404,10 @@ void UpdateGestures(void)
                 // NOTE: Angle should be inverted in Y
                 GESTURES.Drag.angle = 360.0f - rgVector2Angle(GESTURES.Touch.downPositionA, GESTURES.Touch.upPosition);
 
-                if ((GESTURES.Drag.angle < 30) || (GESTURES.Drag.angle > 330)) GESTURES.current = GESTURE_SWIPE_RIGHT;          // Right
-                else if ((GESTURES.Drag.angle >= 30) && (GESTURES.Drag.angle <= 150)) GESTURES.current = GESTURE_SWIPE_UP;      // Up
-                else if ((GESTURES.Drag.angle > 150) && (GESTURES.Drag.angle < 210)) GESTURES.current = GESTURE_SWIPE_LEFT;     // Left
-                else if ((GESTURES.Drag.angle >= 210) && (GESTURES.Drag.angle <= 330)) GESTURES.current = GESTURE_SWIPE_DOWN;   // Down
+                if ((GESTURES.Drag.angle < 30) || (GESTURES.Drag.angle > 330)) GESTURES.current = GESTURE_SWIPE_RIGHT;
+                else if ((GESTURES.Drag.angle >= 30) && (GESTURES.Drag.angle <= 150)) GESTURES.current = GESTURE_SWIPE_UP;
+                else if ((GESTURES.Drag.angle > 150) && (GESTURES.Drag.angle < 210)) GESTURES.current = GESTURE_SWIPE_LEFT;
+                else if ((GESTURES.Drag.angle >= 210) && (GESTURES.Drag.angle <= 330)) GESTURES.current = GESTURE_SWIPE_DOWN;
                 else GESTURES.current = GESTURE_NONE;
             }
             else GESTURES.current = GESTURE_NONE;

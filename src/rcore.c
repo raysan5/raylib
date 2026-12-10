@@ -888,8 +888,11 @@ void EndDrawing(void)
     if (automationEventRecording) RecordAutomationEvent();    // Event recording
 #endif
 
+    // NOTE: In custom frame control mode, screeen buffers swap and events polling
+    // should be managed at user side, just be careful with the process order 
+
 #if !SUPPORT_CUSTOM_FRAME_CONTROL
-    SwapScreenBuffer();                  // Copy back buffer to front buffer (screen)
+    SwapScreenBuffer();             // Copy back buffer to front buffer (screen)
 
     // Frame time control system
     CORE.Time.current = GetTime();
@@ -913,7 +916,8 @@ void EndDrawing(void)
     PollInputEvents(); // Poll user events (before next frame update)
     
 #if SUPPORT_GESTURES_SYSTEM
-    // Send current touch input to gestures system, positions normalized [0.0f..1.0f]
+    // Send current touch input to gestures system
+    // NOTE: Touch input positions are normalized [0.0f..1.0f] from screen touch/mouse positions
     GESTURES.input.pointCount = CORE.Input.Touch.pointCount;
     for (int i = 0; i < MAX_TOUCH_POINTS; i++)
     {
@@ -932,7 +936,7 @@ void EndDrawing(void)
     {
         if (CORE.Input.Touch.currentTouchState[i] == 2) CORE.Input.Touch.currentTouchState[i] = 1; // ACTION: DOWN
     }
-#endif   //  !SUPPORT_CUSTOM_FRAME_CONTROL
+#endif   // !SUPPORT_CUSTOM_FRAME_CONTROL
 
 #if SUPPORT_SCREEN_CAPTURE
     if (IsKeyPressed(KEY_F12))
