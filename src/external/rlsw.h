@@ -97,7 +97,7 @@
 // RLSW Configuration
 //----------------------------------------------------------------------------------
 #ifndef RLSW_FRAMEBUFFER_OUTPUT_BGRA
-    #define RLSW_FRAMEBUFFER_OUTPUT_BGRA    true
+    #define RLSW_FRAMEBUFFER_OUTPUT_BGRA    true        // Only affects presentation functions: swCopyPixels(), swBlitPixels()
 #endif
 #ifndef RLSW_FRAMEBUFFER_COLOR_TYPE
     #define RLSW_FRAMEBUFFER_COLOR_TYPE     R8G8B8A8    // Or R5G6B5, R3G3B2, etc; see `sw_pixelformat_t`
@@ -678,6 +678,7 @@ SWAPI void swClose(void);
 
 SWAPI bool swResize(int w, int h);
 SWAPI void swReadPixels(int x, int y, int w, int h, SWformat format, SWtype type, void *pixels);
+SWAPI void swCopyPixels(int x, int y, int w, int h, SWformat format, SWtype type, void *pixels);
 SWAPI void swBlitPixels(int xDst, int yDst, int wDst, int hDst, int xSrc, int ySrc, int wSrc, int hSrc, SWformat format, SWtype type, void *pixels);
 SWAPI void *swGetColorBuffer(int *width, int *height); // Restored for ESP-IDF compatibility
 SWAPI void swSwapColorBuffers(void); // Swap software renderer color/back buffers by pointer only
@@ -750,7 +751,7 @@ SWAPI void swBindTexture(uint32_t id);
 SWAPI void swTexStorage2D(int width, int height, SWinternalformat format);
 SWAPI void swTexImage2D(int width, int height, SWformat format, SWtype type, const void *pixels);
 SWAPI void swTexSubImage2D(int x, int y, int width, int height, SWformat format, SWtype type, const void *pixels);
-SWAPI void swGetTexImage(SWformat format, SWtype type, const void *pixels);
+SWAPI void swGetTexImage(SWformat format, SWtype type, void *pixels);
 SWAPI void swTexParameteri(int param, int value);
 
 SWAPI void swGenFramebuffers(int count, uint32_t *framebuffers);
@@ -2480,6 +2481,64 @@ static sw_texture_sampler_f sw_texture_pick_sampler(const sw_texture_t *tex, con
     SWfilter filter = (L2 > 1.0f)? tex->minFilter : tex->magFilter;
     return (filter == SW_LINEAR)? sw_texture_sample_linear : sw_texture_sample_nearest;
 }
+
+// Copy texture region as stored, converting format if needed (used by swReadPixels() and swGetTexImage())
+static bool sw_texture_read_region(void *dst, int dstPitch, const sw_texture_t *src, int x, int y, int w, int h, sw_pixelformat_t format)
+{
+    int srcPixelSize = SW_PIXELFORMAT_SIZE[src->format];
+    int srcPitch = src->width*srcPixelSize;
+
+    const uint8_t *s = (const uint8_t *)src->pixels + y*srcPitch + x*srcPixelSize;
+    uint8_t *d = (uint8_t *)dst;
+
+    if (format == src->format)
+    {
+        int rowBytes = w*srcPixelSize;
+
+        if ((rowBytes == srcPitch) && (rowBytes == dstPitch)) memcpy(d, s, (size_t)rowBytes*h);
+        else for (int iy = 0; iy < h; iy++, s += srcPitch, d += dstPitch) memcpy(d, s, rowBytes);
+
+        return true;
+    }
+
+    bool srcIsFloat = (src->format >= SW_PIXELFORMAT_COLOR_R32) && (src->format <= SW_PIXELFORMAT_COLOR_R16G16B16A16);
+    bool dstIsFloat = (format >= SW_PIXELFORMAT_COLOR_R32) && (format <= SW_PIXELFORMAT_COLOR_R16G16B16A16);
+
+    if (srcIsFloat || dstIsFloat)
+    {
+        sw_pixel_read_color_f readColor = sw_pixel_get_read_color_func(src->format);
+        sw_pixel_write_color_f writeColor = sw_pixel_get_write_color_func(format);
+        if ((readColor == NULL) || (writeColor == NULL)) return false;
+
+        for (int iy = 0; iy < h; iy++, s += srcPitch, d += dstPitch)
+        {
+            for (int ix = 0; ix < w; ix++)
+            {
+                float color[4];
+                readColor(color, s, ix);
+                writeColor(d, color, ix);
+            }
+        }
+    }
+    else
+    {
+        sw_pixel_read_color8_f readColor8 = sw_pixel_get_read_color8_func(src->format);
+        sw_pixel_write_color8_f writeColor8 = sw_pixel_get_write_color8_func(format);
+        if ((readColor8 == NULL) || (writeColor8 == NULL)) return false;
+
+        for (int iy = 0; iy < h; iy++, s += srcPitch, d += dstPitch)
+        {
+            for (int ix = 0; ix < w; ix++)
+            {
+                uint8_t color[4];
+                readColor8(color, s, ix);
+                writeColor8(d, color, ix);
+            }
+        }
+    }
+
+    return true;
+}
 //-------------------------------------------------------------------------------------------
 
 // Framebuffer management functions
@@ -3984,7 +4043,37 @@ bool swResize(int w, int h)
     return sw_default_framebuffer_alloc(&RLSW.framebuffer, w, h);
 }
 
+// Read color buffer pixels as stored, like glReadPixels()
 void swReadPixels(int x, int y, int w, int h, SWformat format, SWtype type, void *pixels)
+{
+    // REVIEW: Handle depth buffer copy here or consider it as an error ?
+    if (format == SW_DEPTH_COMPONENT) { RLSW.errCode = SW_INVALID_ENUM; return; }
+
+    sw_pixelformat_t pFormat = (sw_pixelformat_t)sw_pixel_get_format(format, type);
+    if (pFormat <= SW_PIXELFORMAT_UNKNOWN) { RLSW.errCode = SW_INVALID_ENUM; return; }
+
+    if ((w < 0) || (h < 0)) { RLSW.errCode = SW_INVALID_VALUE; return; }
+    if (pixels == NULL) return;
+
+    // Clip requested region to the color buffer bounds
+    int x0 = (x > 0)? x : 0;
+    int y0 = (y > 0)? y : 0;
+    int x1 = ((x + w) < RLSW.colorBuffer->width)? (x + w) : RLSW.colorBuffer->width;
+    int y1 = ((y + h) < RLSW.colorBuffer->height)? (y + h) : RLSW.colorBuffer->height;
+    if ((x0 >= x1) || (y0 >= y1)) return;
+
+    int dstPixelSize = SW_PIXELFORMAT_SIZE[pFormat];
+    int dstPitch = w*dstPixelSize;
+    uint8_t *dst = (uint8_t *)pixels + (y0 - y)*dstPitch + (x0 - x)*dstPixelSize;
+
+    if (!sw_texture_read_region(dst, dstPitch, RLSW.colorBuffer, x0, y0, x1 - x0, y1 - y0, pFormat))
+    {
+        RLSW.errCode = SW_INVALID_OPERATION;
+    }
+}
+
+// Copy color buffer pixels for presentation (flipped, BGRA if RLSW_FRAMEBUFFER_OUTPUT_BGRA)
+void swCopyPixels(int x, int y, int w, int h, SWformat format, SWtype type, void *pixels)
 {
     // REVIEW: Handle depth buffer copy here or consider it as an error ?
     if (format == SW_DEPTH_COMPONENT) { RLSW.errCode = SW_INVALID_ENUM; return; }
@@ -4034,7 +4123,7 @@ void swBlitPixels(int xDst, int yDst, int wDst, int hDst, int xSrc, int ySrc, in
     // TODO: REVIEW: This repeats the operations if true, so a copy function can be made without these checks
     if ((xDst == xSrc) && (yDst == ySrc) && (wDst == wSrc) && (hDst == hSrc))
     {
-        swReadPixels(xSrc, ySrc, wSrc, hSrc, format, type, pixels);
+        swCopyPixels(xSrc, ySrc, wSrc, hSrc, format, type, pixels);
     }
     else
     {
@@ -5060,15 +5149,19 @@ void swTexSubImage2D(int x, int y, int width, int height, SWformat format, SWtyp
 }
 
 // Get pixel data from currently bound texture
-void swGetTexImage(SWformat format, SWtype type, const void *data)
+void swGetTexImage(SWformat format, SWtype type, void *pixels)
 {
-    // Get equivalent SW pixel format from GL format and data type
-    //sw_pixelformat_t pFormat = (sw_pixelformat_t)sw_pixel_get_format(format, type);
-    //sw_framebuffer_output_copy(data, RLSW.boundTexture, 0, 0, RLSW.boundTexture->width, RLSW.boundTexture->height, pFormat);
+    if (sw_immediate_is_active()) { RLSW.errCode = SW_INVALID_OPERATION; return; }
+    if ((RLSW.boundTexture == NULL) || (RLSW.boundTexture->pixels == NULL) || (pixels == NULL)) return;
 
-    // Copy bound texture into data, fast path
-    // TODO: Review, it seems R-B channels are swapped?
-    sw_framebuffer_output_fast(data, RLSW.boundTexture);
+    sw_pixelformat_t pFormat = (sw_pixelformat_t)sw_pixel_get_format(format, type);
+    if (pFormat <= SW_PIXELFORMAT_UNKNOWN) { RLSW.errCode = SW_INVALID_ENUM; return; }
+
+    const sw_texture_t *tex = RLSW.boundTexture;
+    if (!sw_texture_read_region(pixels, tex->width*SW_PIXELFORMAT_SIZE[pFormat], tex, 0, 0, tex->width, tex->height, pFormat))
+    {
+        RLSW.errCode = SW_INVALID_OPERATION;
+    }
 }
 
 void swTexParameteri(int param, int value)

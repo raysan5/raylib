@@ -3774,7 +3774,7 @@ void rlCopyFramebuffer(int x, int y, int width, int height, int format, void *pi
 #if defined(GRAPHICS_API_OPENGL_SOFTWARE)
     unsigned int glInternalFormat, glFormat, glType;
     rlGetGlTextureFormats(format, &glInternalFormat, &glFormat, &glType); // Get OpenGL texture format
-    swReadPixels(x, y, width, height, glFormat, glType, pixels);
+    swCopyPixels(x, y, width, height, glFormat, glType, pixels);
 #endif
 }
 
