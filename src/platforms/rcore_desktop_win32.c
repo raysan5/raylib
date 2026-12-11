@@ -522,6 +522,31 @@ static const unsigned short keyboardKeyFromExtendedScancode[] = {
     [0x36 - EXTENDED_KEY_OFFSET] = KEY_RIGHT_SHIFT,     // Some keyboards set the extended bit on Right Shift
 };
 
+// Maps Raylib keys to WinAPI scancodes
+static unsigned short keyScancode[349];
+// Key names in UTF-8 for the current keyboard layout
+static char keyNames[349][16];
+// Keyboard layout the names were built for
+static HKL keyNamesLayout = NULL;
+// Virtual-key codes for keypad keys, not affected by NumLock state
+static const UINT numpadVk[] = {
+    VK_NUMPAD0,
+    VK_NUMPAD1,
+    VK_NUMPAD2,
+    VK_NUMPAD3,
+    VK_NUMPAD4,
+    VK_NUMPAD5,
+    VK_NUMPAD6,
+    VK_NUMPAD7,
+    VK_NUMPAD8,
+    VK_NUMPAD9,
+    VK_DECIMAL,
+    VK_DIVIDE,
+    VK_MULTIPLY,
+    VK_SUBTRACT,
+    VK_ADD
+};
+
 //----------------------------------------------------------------------------------
 // Module Internal Functions Declaration
 //----------------------------------------------------------------------------------
@@ -1109,6 +1134,8 @@ static void HandleKey(WPARAM wparam, LPARAM lparam, char state);
 static void HandleMouseButton(int button, char state);
 static void HandleRawInput(LPARAM lparam);
 static void DetectGamepads(void);
+static void UpdateWindowsKeys(void);
+static void UpdateWindowsKeyNames(void);
 static void HandleWindowResize(HWND hwnd, int *width, int *height);
 
 static void UpdateWindowStyle(HWND hwnd, unsigned desiredFlags);
@@ -2064,8 +2091,23 @@ void SetMouseCursor(int cursor)
 // Get physical key name
 const char *GetKeyName(int key)
 {
-    TRACELOG(LOG_WARNING, "GetKeyName not implemented");
-    return NULL;
+    if ((key < KEY_SPACE) || (key > KEY_KB_MENU)) return NULL;
+
+    HKL layout = GetKeyboardLayout(0);
+    if (layout != keyNamesLayout)
+    {
+        keyNamesLayout = layout;
+        UpdateWindowsKeyNames();
+    }
+
+    if (keyScancode[key] == 0) return NULL;
+
+    bool printable = (key == KEY_KP_EQUAL) ||
+                     ((key >= KEY_KP_0) && (key <= KEY_KP_ADD)) ||
+                     ((key >= KEY_APOSTROPHE) && (key <= KEY_GRAVE));
+    if (!printable) return NULL;
+
+    return keyNames[key];
 }
 
 // Register all input events
@@ -2616,6 +2658,7 @@ int InitPlatform(void)
     platform.deviceNotify = RegisterDeviceNotificationW(platform.hwnd, (DEV_BROADCAST_HDR *)&dbi, DEVICE_NOTIFY_WINDOW_HANDLE);
 
     DetectGamepads();
+    UpdateWindowsKeys();
 
     // Initialize timing system
     //----------------------------------------------------------------------------
@@ -3274,6 +3317,54 @@ static void DetectGamepads(void)
             }
         }
     }
+}
+
+// Update key names for the current keyboard layout
+static void UpdateWindowsKeyNames(void)
+{
+    memset(keyNames, 0, sizeof(keyNames));
+
+    for (int key = KEY_SPACE; key <= KEY_KB_MENU; key++)
+    {
+        int scancode = keyScancode[key];
+        if (scancode == 0) continue;
+
+        BYTE state[256] = { 0 };
+        WCHAR chars[16] = { 0 };
+
+        UINT vk = 0;
+        if ((key >= KEY_KP_0) && (key <= KEY_KP_ADD)) vk = numpadVk[key - KEY_KP_0];
+        else vk = MapVirtualKeyW((UINT)(scancode & 0xFF), MAPVK_VSC_TO_VK);
+        if (vk == 0) continue;
+
+        int length = ToUnicode(vk, (UINT)(scancode & 0xFF), state, chars, 16, 0);
+
+        if (length == -1)
+        {
+            length = ToUnicode(vk, (UINT)(scancode & 0xFF), state, chars, 16, 0);
+        }
+        if (length < 1) continue;
+
+        WideCharToMultiByte(CP_UTF8, 0, chars, 1, keyNames[key], 16, NULL, NULL);
+    }
+}
+
+// Build key-to-scancode reverse table and initial key name
+static void UpdateWindowsKeys(void)
+{
+    for (int i = 0; i < (int)(sizeof(keyboardKeyFromScancode)/sizeof(keyboardKeyFromScancode[0])); i++)
+    {
+        int key = keyboardKeyFromScancode[i];
+        if (key != 0) keyScancode[key] = i;
+    }
+    for (int i = 0; i < (int)(sizeof(keyboardKeyFromExtendedScancode)/sizeof(keyboardKeyFromExtendedScancode[0])); i++)
+    {
+        int key = keyboardKeyFromExtendedScancode[i];
+        if (key != 0) keyScancode[key] = 0x100 | (i + 0x1C);
+    }
+
+    UpdateWindowsKeyNames();
+    keyNamesLayout = GetKeyboardLayout(0);
 }
 
 // Handle window resizing event
