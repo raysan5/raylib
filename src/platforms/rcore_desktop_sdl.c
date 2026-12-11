@@ -114,6 +114,9 @@ typedef struct {
     // just in case, avoiding X11 specific types here
     unsigned long windowHandleX11;          // Underlying type for: XID, Window
 #endif
+#if defined(USING_VERSION_SDL3)
+    Vector2 mouseScale;                     // Scale from window coordinates to screen coordinates (FLAG_WINDOW_HIGHDPI on Windows and X11)
+#endif
 } PlatformData;
 
 //----------------------------------------------------------------------------------
@@ -124,20 +127,55 @@ extern CoreData CORE;                   // Global CORE state context
 static PlatformData platform = { 0 };   // Platform specific data
 
 #if defined(USING_VERSION_SDL3)
-// Update screen size (window size in points), render size (framebuffer size in pixels) and the scale between them
-// NOTE: SDL3 reports window sizes in points and the framebuffer in pixels, that differ on a high pixel density display
-// (SDL_WINDOW_HIGH_PIXEL_DENSITY, requested by FLAG_WINDOW_HIGHDPI): drawing coordinates are points, scaled to the
-// framebuffer pixels by screenScale, as PLATFORM_DESKTOP_GLFW does on macOS; without high pixel density both sizes match
+// Get the size of one screen unit in SDL window coordinates
+// NOTE: SDL3 window coordinates are points on macOS and Wayland, where FLAG_WINDOW_HIGHDPI (SDL_WINDOW_HIGH_PIXEL_DENSITY)
+// gives a framebuffer larger than the window, and physical pixels on Windows and X11, where the framebuffer always matches
+// the window and SDL only reports a display scale; with FLAG_WINDOW_HIGHDPI screen units are logical pixels everywhere,
+// as PLATFORM_DESKTOP_GLFW does, so on Windows and X11 one screen unit is the display scale in window coordinates
+static float GetWindowCoordScaleSDL3(void)
+{
+    float coordScale = 1.0f;
+
+    if (FLAG_IS_SET(CORE.Window.flags, FLAG_WINDOW_HIGHDPI))
+    {
+        int windowWidth = 0;
+        int windowHeight = 0;
+        int pixelWidth = 0;
+        int pixelHeight = 0;
+        SDL_GetWindowSize(platform.window, &windowWidth, &windowHeight);
+        SDL_GetWindowSizeInPixels(platform.window, &pixelWidth, &pixelHeight);
+
+        // NOTE: Not computed as display scale/pixel density: on Wayland with fractional scaling the pixel size is rounded,
+        // so that ratio differs slightly from 1.0 although window coordinates are already logical
+        if ((windowWidth > 0) && (windowHeight > 0) && (windowWidth == pixelWidth) && (windowHeight == pixelHeight))
+        {
+            const float displayScale = SDL_GetWindowDisplayScale(platform.window);
+            if (displayScale > 0.0f) coordScale = displayScale;
+        }
+    }
+
+    return coordScale;
+}
+
+// Update screen size (logical size), render size (framebuffer size in pixels) and the scales between them and the window
+// NOTE: Drawing coordinates are screen units, scaled to the framebuffer pixels by screenScale; mouse coordinates arrive
+// in window coordinates, scaled to screen units by platform.mouseScale (see GetWindowCoordScaleSDL3())
 // Returns false if the window has no size (minimized), leaving previous values
 static bool UpdateWindowSizeSDL3(void)
 {
-    int screenWidth = 0;
-    int screenHeight = 0;
+    int windowWidth = 0;
+    int windowHeight = 0;
     int renderWidth = 0;
     int renderHeight = 0;
-    SDL_GetWindowSize(platform.window, &screenWidth, &screenHeight);
+    SDL_GetWindowSize(platform.window, &windowWidth, &windowHeight);
     SDL_GetWindowSizeInPixels(platform.window, &renderWidth, &renderHeight);
-    if ((screenWidth <= 0) || (screenHeight <= 0) || (renderWidth <= 0) || (renderHeight <= 0)) return false;
+    if ((windowWidth <= 0) || (windowHeight <= 0) || (renderWidth <= 0) || (renderHeight <= 0)) return false;
+
+    const float coordScale = GetWindowCoordScaleSDL3();
+    int screenWidth = (int)roundf((float)windowWidth/coordScale);
+    int screenHeight = (int)roundf((float)windowHeight/coordScale);
+    if (screenWidth < 1) screenWidth = 1;
+    if (screenHeight < 1) screenHeight = 1;
 
     CORE.Window.screen.width = screenWidth;
     CORE.Window.screen.height = screenHeight;
@@ -146,6 +184,7 @@ static bool UpdateWindowSizeSDL3(void)
     CORE.Window.currentFbo.width = renderWidth;
     CORE.Window.currentFbo.height = renderHeight;
     CORE.Window.screenScale = MatrixScale((float)renderWidth/(float)screenWidth, (float)renderHeight/(float)screenHeight, 1.0f);
+    platform.mouseScale = (Vector2){ (float)screenWidth/(float)windowWidth, (float)screenHeight/(float)windowHeight };
 
     return true;
 }
@@ -916,7 +955,13 @@ void SetWindowMonitor(int monitor)
 // Set window minimum dimensions (FLAG_WINDOW_RESIZABLE)
 void SetWindowMinSize(int width, int height)
 {
+#if defined(USING_VERSION_SDL3)
+    // NOTE: Screen units to window coordinates, they differ with FLAG_WINDOW_HIGHDPI on Windows and X11
+    const float coordScale = GetWindowCoordScaleSDL3();
+    SDL_SetWindowMinimumSize(platform.window, (int)roundf((float)width*coordScale), (int)roundf((float)height*coordScale));
+#else
     SDL_SetWindowMinimumSize(platform.window, width, height);
+#endif
 
     CORE.Window.screenMin.width = width;
     CORE.Window.screenMin.height = height;
@@ -925,7 +970,13 @@ void SetWindowMinSize(int width, int height)
 // Set window maximum dimensions (FLAG_WINDOW_RESIZABLE)
 void SetWindowMaxSize(int width, int height)
 {
+#if defined(USING_VERSION_SDL3)
+    // NOTE: Screen units to window coordinates, they differ with FLAG_WINDOW_HIGHDPI on Windows and X11
+    const float coordScale = GetWindowCoordScaleSDL3();
+    SDL_SetWindowMaximumSize(platform.window, (int)roundf((float)width*coordScale), (int)roundf((float)height*coordScale));
+#else
     SDL_SetWindowMaximumSize(platform.window, width, height);
+#endif
 
     CORE.Window.screenMax.width = width;
     CORE.Window.screenMax.height = height;
@@ -934,7 +985,13 @@ void SetWindowMaxSize(int width, int height)
 // Set window dimensions
 void SetWindowSize(int width, int height)
 {
+#if defined(USING_VERSION_SDL3)
+    // NOTE: Screen units to window coordinates, they differ with FLAG_WINDOW_HIGHDPI on Windows and X11
+    const float coordScale = GetWindowCoordScaleSDL3();
+    SDL_SetWindowSize(platform.window, (int)roundf((float)width*coordScale), (int)roundf((float)height*coordScale));
+#else
     SDL_SetWindowSize(platform.window, width, height);
+#endif
 
     CORE.Window.screen.width = width;
     CORE.Window.screen.height = height;
@@ -1429,7 +1486,12 @@ void SetGamepadVibration(int gamepad, float leftMotor, float rightMotor, float d
 // Set mouse position XY
 void SetMousePosition(int x, int y)
 {
+#if defined(USING_VERSION_SDL3)
+    // NOTE: Screen coordinates to window coordinates, they differ with FLAG_WINDOW_HIGHDPI on Windows and X11
+    SDL_WarpMouseInWindow(platform.window, (float)x/platform.mouseScale.x, (float)y/platform.mouseScale.y);
+#else
     SDL_WarpMouseInWindow(platform.window, x, y);
+#endif
 
     CORE.Input.Mouse.currentPosition = (Vector2){ (float)x, (float)y };
 }
@@ -1777,15 +1839,21 @@ void PollInputEvents(void)
             } break;
             case SDL_MOUSEMOTION:
             {
+            #if defined(USING_VERSION_SDL3)
+                // NOTE: Window coordinates to screen coordinates, they differ with FLAG_WINDOW_HIGHDPI on Windows and X11
+                const Vector2 mouseScale = platform.mouseScale;
+            #else
+                const Vector2 mouseScale = { 1.0f, 1.0f };
+            #endif
                 if (CORE.Input.Mouse.cursorLocked)
                 {
-                    CORE.Input.Mouse.currentPosition.x += (float)event.motion.xrel;
-                    CORE.Input.Mouse.currentPosition.y += (float)event.motion.yrel;
+                    CORE.Input.Mouse.currentPosition.x += (float)event.motion.xrel*mouseScale.x;
+                    CORE.Input.Mouse.currentPosition.y += (float)event.motion.yrel*mouseScale.y;
                 }
                 else
                 {
-                    CORE.Input.Mouse.currentPosition.x = (float)event.motion.x;
-                    CORE.Input.Mouse.currentPosition.y = (float)event.motion.y;
+                    CORE.Input.Mouse.currentPosition.x = (float)event.motion.x*mouseScale.x;
+                    CORE.Input.Mouse.currentPosition.y = (float)event.motion.y*mouseScale.y;
                 }
 
                 CORE.Input.Touch.currentPosition[0] = CORE.Input.Mouse.currentPosition;
@@ -2021,6 +2089,10 @@ int InitPlatform(void)
 
     // Initialize graphic device: display/window and graphic context
     //----------------------------------------------------------------------------
+#if defined(USING_VERSION_SDL3)
+    platform.mouseScale = (Vector2){ 1.0f, 1.0f };
+#endif
+
     unsigned int flags = 0;
     FLAG_SET(flags, SDL_WINDOW_SHOWN);
     FLAG_SET(flags, SDL_WINDOW_INPUT_FOCUS);
@@ -2128,6 +2200,15 @@ int InitPlatform(void)
         CORE.Window.display.height = displayMode.h;
 
 #if defined(USING_VERSION_SDL3)
+        // NOTE: With FLAG_WINDOW_HIGHDPI the requested size is in logical pixels, but on Windows and X11 the window was
+        // created with that size in physical pixels: it is enlarged by the display scale, as PLATFORM_DESKTOP_GLFW does
+        const float coordScale = GetWindowCoordScaleSDL3();
+        if ((coordScale != 1.0f) && !FLAG_IS_SET(CORE.Window.flags, FLAG_FULLSCREEN_MODE) && !FLAG_IS_SET(CORE.Window.flags, FLAG_WINDOW_MAXIMIZED))
+        {
+            SDL_SetWindowSize(platform.window, (int)roundf((float)CORE.Window.screen.width*coordScale), (int)roundf((float)CORE.Window.screen.height*coordScale));
+            SDL_SyncWindow(platform.window);
+        }
+
         // NOTE: The viewport is set up by InitWindow() once rlgl is initialized, with the render size read here
         if (!UpdateWindowSizeSDL3())
 #endif
