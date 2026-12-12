@@ -1,4 +1,4 @@
-# Starting your raylib project with Zig (0.16.0)
+# Starting your raylib project with Zig (0.17.0)
 
 ## How to compile and run it
 
@@ -48,7 +48,7 @@ Important for the android platform you also have to compile for the right target
 
 ## Compile for a different target
 
-To compile for a different [target](https://ziglang.org/download/0.16.0/release-notes.html#Support-Table) you can use the `-Dtarget=` flag.
+To compile for a different [target](https://ziglang.org/download/0.17.0/release-notes.html#Support-Table) you can use the `-Dtarget=` flag.
 Not all targets are supported
 
 ## Example: Compile for web and run it
