@@ -233,7 +233,7 @@ void DrawLineBezier(Vector2 startPos, Vector2 endPos, float thick, Color color)
     for (int i = 1; i <= SPLINE_SEGMENT_DIVISIONS; i++)
     {
         current.x = previous.x + (endPos.x - startPos.x)/(float)SPLINE_SEGMENT_DIVISIONS;
-        
+
         // Cubic easing in-out
         // NOTE: Easing is calculated only for y position value
         float t = (float)i/(0.5f*(float)SPLINE_SEGMENT_DIVISIONS);

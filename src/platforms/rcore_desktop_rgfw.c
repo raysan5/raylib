@@ -1254,11 +1254,11 @@ const char *GetMonitorName(int monitor)
 Vector2 GetWindowPosition(void)
 {
     Vector2 position = { 0 };
-    
+
     if (platform.window != NULL)
     {
         int result = RGFW_window_getPosition(platform.window, &platform.window->x, &platform.window->y);
-        
+
         if (result != 0)
         {
             position.x = (float)platform.window->x;
@@ -1286,7 +1286,7 @@ Vector2 GetWindowScaleDPI(void)
     // Linux and Windows do >= 1.0f scaling, example: 1.0f, 1.25f, 2.0f
     scaleDPI = (Vector2){ monitor->scaleX, monitor->scaleX };
 #endif
-    
+
     return scaleDPI;
 }
 

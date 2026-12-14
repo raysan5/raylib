@@ -2528,7 +2528,7 @@ static void UpdateModelAnimationVertexBuffers(Model model)
         Material material = model.materials[model.meshMaterial[m]];
         if ((material.shader.locs != NULL) && (material.shader.locs[SHADER_LOC_VERTEX_BONEIDS] != -1)) continue;
 #endif
-        // Lazy allocation of CPU animation buffers for vertex positions and normals, 
+        // Lazy allocation of CPU animation buffers for vertex positions and normals,
         // to be used on CPU software skinning
         if (mesh->animVertices == NULL)
         {
@@ -4322,7 +4322,7 @@ RayCollision GetRayCollisionMesh(Ray ray, Mesh mesh, Matrix transform)
     // Check if mesh vertex data on CPU for testing
     if (mesh.vertices != NULL)
     {
-        // Transform the ray into model space by the inverse of the transform, 
+        // Transform the ray into model space by the inverse of the transform,
         // so it can be tested against the untransformed vertex data
         Matrix inverseMatrix = MatrixInvert(transform);
         ray.position = Vector3Transform(ray.position, inverseMatrix);
@@ -4710,7 +4710,7 @@ static Model LoadOBJ(const char *fileName)
         }
     }
 
-    if (mats > 0) 
+    if (mats > 0)
     {
         // Process obj materials
         for (int m = 0; m < matCount; m++)

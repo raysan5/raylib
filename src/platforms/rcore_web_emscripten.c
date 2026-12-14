@@ -863,12 +863,12 @@ EM_ASYNC_JS(void, RequestClipboardData, (void), {
 EM_JS(char *, GetLastPastedText, (void), {
     var str = window._lastClipboardString || "";
     var length = lengthBytesUTF8(str) + 1;
-    
+
     if (length > 1)
     {
         var ptr = _malloc(length);
         stringToUTF8(str, ptr, length);
-        
+
         return ptr;
     }
 
@@ -905,7 +905,7 @@ EM_JS(unsigned char *, GetLastPastedImage, (int *width, int *height), {
 const char *GetClipboardText(void)
 {
     RequestClipboardData();
-    
+
     return GetLastPastedText();
 }
 
@@ -913,9 +913,9 @@ const char *GetClipboardText(void)
 bool SetClipboardImage(Image image)
 {
     bool result = false;
-    
+
     TRACELOG(LOG_WARNING, "SetClipboardImage() not implemented on target platform");
-    
+
     return result;
 }
 
@@ -923,7 +923,7 @@ bool SetClipboardImage(Image image)
 Image GetClipboardImage(void)
 {
     Image image = { 0 };
-    
+
 #if !SUPPORT_MODULE_RTEXTURES
     TRACELOG(LOG_WARNING, "Clipboard image requires SUPPORT_MODULE_RTEXTURES to work");
     return image;
@@ -931,10 +931,10 @@ Image GetClipboardImage(void)
 
     RequestClipboardData();
 
-    int width = 0; 
+    int width = 0;
     int height = 0;
     unsigned char *data = GetLastPastedImage(&width, &height);
-    
+
     if (data != NULL)
     {
         image.data = data;

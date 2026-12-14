@@ -314,8 +314,8 @@
     #define SUPPORT_MESH_GENERATION     1
 #endif
 #ifndef SUPPORT_GPU_SKINNING
-    // GPU skinning enabled by default for GL3.3+, 
-    // NOTE: Some GPUs do not support more than 8 VBOs it may need to be disabled 
+    // GPU skinning enabled by default for GL3.3+,
+    // NOTE: Some GPUs do not support more than 8 VBOs it may need to be disabled
     // if there are some issues loading animated models
     #define SUPPORT_GPU_SKINNING        1
 #endif

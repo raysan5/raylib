@@ -944,7 +944,7 @@ int GetCurrentMonitor(void)
 Vector2 GetMonitorPosition(int monitor)
 {
     Vector2 position = { 0 };
-    
+
     int monitorCount = 0;
     GLFWmonitor **monitors = glfwGetMonitors(&monitorCount);
 
@@ -1049,7 +1049,7 @@ int GetMonitorRefreshRate(int monitor)
 const char *GetMonitorName(int monitor)
 {
     const char *name = NULL;
-    
+
     int monitorCount = 0;
     GLFWmonitor **monitors = glfwGetMonitors(&monitorCount);
 
@@ -1058,7 +1058,7 @@ const char *GetMonitorName(int monitor)
         name = glfwGetMonitorName(monitors[monitor]);
     }
     else TRACELOG(LOG_WARNING, "GLFW: Failed to find selected monitor");
-    
+
     return name;
 }
 
@@ -1066,7 +1066,7 @@ const char *GetMonitorName(int monitor)
 Vector2 GetWindowPosition(void)
 {
     Vector2 position = { 0 };
-    
+
     glfwGetWindowPos(platform.handle, &CORE.Window.position.x, &CORE.Window.position.y);
     position = (Vector2){ (float)CORE.Window.position.x, (float)CORE.Window.position.y };
 
@@ -1098,7 +1098,7 @@ const char *GetClipboardText(void)
 bool SetClipboardImage(Image image)
 {
     bool result = false;
-    
+
 #if defined(_WIN32)
 
 #elif defined(__linux__)
@@ -1107,7 +1107,7 @@ bool SetClipboardImage(Image image)
 #elif defined(__APPLE__)
 
 #endif
-    
+
     return result;
 }
 

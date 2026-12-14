@@ -596,14 +596,14 @@ void SetClipboardText(const char *text)
 {
     JNIEnv *env = NULL;
     JavaVM *vm = platform.app->activity->vm;
-    
+
     jint result = (*vm)->AttachCurrentThread(vm, &env, NULL);
     if (result != JNI_OK)
     {
         TRACELOG(LOG_WARNING, "Failed to allocate a thread to set the clipboard text");
         return;
     }
-    
+
     jobject activity = platform.app->activity->clazz;
     if (!activity)
     {
@@ -638,17 +638,17 @@ void SetClipboardText(const char *text)
 const char *GetClipboardText(void)
 {
     static char buffer[MAX_CLIPBOARD_BUFFER_LENGTH] = { 0 };
-    
+
     JNIEnv *env = NULL;
     JavaVM *vm = platform.app->activity->vm;
-    
+
     jint result = (*vm)->AttachCurrentThread(vm, &env, NULL);
     if (result != JNI_OK)
     {
         TRACELOG(LOG_WARNING, "Failed to allocate a thread to get the clipboard text");
         return NULL;
     }
-    
+
     jobject activity = platform.app->activity->clazz;
     if (!activity)
     {
@@ -656,7 +656,7 @@ const char *GetClipboardText(void)
         (*vm)->DetachCurrentThread(vm);
         return NULL;
     }
-    
+
     // Get clipboard manager service
     jclass activityClass = (*env)->GetObjectClass(env, activity);
     jmethodID getSystemService = (*env)->GetMethodID(env, activityClass, "getSystemService", "(Ljava/lang/String;)Ljava/lang/Object;");
@@ -672,7 +672,7 @@ const char *GetClipboardText(void)
         (*vm)->DetachCurrentThread(vm);
         return NULL;
     }
-    
+
     // ClipData.Item
     jclass clipClass = (*env)->GetObjectClass(env, clip);
     jmethodID getItemAt = (*env)->GetMethodID(env, clipClass, "getItemAt", "(I)Landroid/content/ClipData$Item;");
@@ -686,7 +686,7 @@ const char *GetClipboardText(void)
         (*vm)->DetachCurrentThread(vm);
         return NULL;
     }
-    
+
     jclass charSequenceClass = (*env)->FindClass(env, "java/lang/CharSequence");
     jmethodID toString = (*env)->GetMethodID(env, charSequenceClass, "toString", "()Ljava/lang/String;");
     jstring string = (jstring)(*env)->CallObjectMethod(env, text, toString);
@@ -698,10 +698,10 @@ const char *GetClipboardText(void)
         char *truncate = buffer + MAX_CLIPBOARD_BUFFER_LENGTH - 4;
         sprintf(truncate, "...");
     }
-    
+
     (*env)->ReleaseStringUTFChars(env, string, chars);
     (*vm)->DetachCurrentThread(vm);
-    
+
     return buffer;
 }
 
@@ -709,9 +709,9 @@ const char *GetClipboardText(void)
 bool SetClipboardImage(Image image)
 {
     bool result = false;
-    
+
     TRACELOG(LOG_WARNING, "SetClipboardImage() not implemented on target platform");
-    
+
     return result;
 }
 

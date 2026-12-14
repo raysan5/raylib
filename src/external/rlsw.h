@@ -1084,9 +1084,9 @@ typedef struct {
     SWmatrix currentMatrixMode;             // Current matrix mode (e.g., sw_MODELVIEW, sw_PROJECTION)
     sw_matrix_t *currentMatrix;             // Pointer to the currently used matrix according to the mode
     sw_matrix_t matMVP;                     // Model view projection matrix, calculated and used internally
-#ifdef SW_HAS_ESP_DSP                       
+#ifdef SW_HAS_ESP_DSP
     float matMVP_rm[16];                    // Row-major MVP, kept in sync for esp-dsp dspm_mult_4x4x1_f32 vertex transform
-#endif                                      
+#endif
     bool isDirtyMVP;                        // Indicates if the MVP matrix should be rebuilt
 
     sw_handle_t boundFramebufferId;         // Framebuffer currently bound

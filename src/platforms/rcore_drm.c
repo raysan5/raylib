@@ -558,9 +558,9 @@ const char *GetClipboardText(void)
 bool SetClipboardImage(Image image)
 {
     bool result = false;
-    
+
     TRACELOG(LOG_WARNING, "SetClipboardImage() not implemented on target platform");
-    
+
     return result;
 }
 
@@ -1453,7 +1453,7 @@ int InitPlatform(void)
 
     // Get an EGL device connection
     platform.device = EGL_NO_DISPLAY;
-    
+
 #if !defined(EGL_NO_GETPLATFORMDISPLAY_AVAILABLE)
     // WARNING: eglGetPlatformDisplay() is preferred over eglGetDisplay() legacy call but
     // on some devices (Mali GPUs: Mali-G31) symbol could not be available despite defining EGL_VERSION_1_5

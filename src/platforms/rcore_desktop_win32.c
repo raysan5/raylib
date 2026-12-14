@@ -1781,12 +1781,12 @@ const char *GetClipboardText(void)
 bool SetClipboardImage(Image image)
 {
     bool result = false;
-    
+
     BOOL opened = OpenClipboard(NULL);
     if (opened)
     {
         EmptyClipboard();
-        
+
         Image imCopy = { 0 };
         bool useCopy = false;
         if (image.format != PIXELFORMAT_UNCOMPRESSED_R8G8B8A8)
@@ -1819,16 +1819,16 @@ bool SetClipboardImage(Image image)
             memcpy(data + sizeof(header), useCopy? imCopy.data : image.data, header.biSizeImage);
 
             GlobalUnlock(memory);
-            
+
             HANDLE clipset = SetClipboardData(CF_DIB, memory);
             if (clipset == NULL) GlobalFree(memory);
         }
-        
+
         if (useCopy) UnloadImage(imCopy);
 
         CloseClipboard();
     }
-    
+
     return result;
 }
 
@@ -1836,7 +1836,7 @@ bool SetClipboardImage(Image image)
 Image GetClipboardImage(void)
 {
     Image image = { 0 };
-    
+
 #if !SUPPORT_MODULE_RTEXTURES
     TRACELOG(LOG_WARNING, "Clipboard image requires SUPPORT_MODULE_RTEXTURES to work");
     return image;
@@ -2309,7 +2309,7 @@ HGLRC InitOpenGL(HWND hwnd, HDC hdc)
     BOOL result = wglMakeCurrent(dummyHDC, tempContext);
     if (!result)
     {
-        TRACELOG(LOG_ERROR, "GL: Context failed to be set as current, error code: %lu", GetLastError()); 
+        TRACELOG(LOG_ERROR, "GL: Context failed to be set as current, error code: %lu", GetLastError());
         return NULL;
     }
 
