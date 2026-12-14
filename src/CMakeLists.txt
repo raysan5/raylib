@@ -170,6 +170,17 @@ if (PLATFORM STREQUAL "Desktop")
 
             message(STATUS "X11 support enabled for raylib")
         endif()
+
+        if (GLFW_BUILD_WAYLAND)
+            find_package(PkgConfig REQUIRED)
+            pkg_check_modules(WAYLAND REQUIRED wayland-client wayland-cursor wayland-egl xkbcommon)
+
+            target_compile_definitions(raylib PRIVATE _GLFW_WAYLAND)
+            target_include_directories(raylib PRIVATE ${WAYLAND_INCLUDE_DIRS})
+            target_link_libraries(raylib PRIVATE ${WAYLAND_LIBRARIES})
+
+            message(STATUS "Wayland support enabled for raylib")
+        endif()
     endif()
 endif()
 
