@@ -97,14 +97,6 @@
     #endif
 #endif
 
-#if defined(_GLFW_WAYLAND) && defined(_GLFW_X11)
-    #define IS_PLATFORM_WAYLAND() (glfwGetPlatform() == GLFW_PLATFORM_WAYLAND)
-#elif defined(_GLFW_WAYLAND)
-    #define IS_PLATFORM_WAYLAND() 1
-#else
-    #define IS_PLATFORM_WAYLAND() 0
-#endif
-
 #if defined(__APPLE__)
     #include <unistd.h>                 // Required for: usleep()
 
@@ -234,10 +226,14 @@ void ToggleFullscreen(void)
         // and considered by GetWindowScaleDPI()
         FLAG_CLEAR(CORE.Window.flags, FLAG_FULLSCREEN_MODE);
 
-#if !defined(__APPLE__)
+#if !defined(__APPLE__) && (!defined(_GLFW_WAYLAND) || defined(_GLFW_X11))
         // Make sure to restore render size considering HighDPI scaling
         // NOTE: On Wayland, GLFW_SCALE_FRAMEBUFFER handles scaling, skip manual resize
-        if (FLAG_IS_SET(CORE.Window.flags, FLAG_WINDOW_HIGHDPI) && !IS_PLATFORM_WAYLAND())
+#if defined(_GLFW_WAYLAND) && defined(_GLFW_X11)
+        if (FLAG_IS_SET(CORE.Window.flags, FLAG_WINDOW_HIGHDPI) && (glfwGetPlatform() != GLFW_PLATFORM_WAYLAND))
+#else
+        if (FLAG_IS_SET(CORE.Window.flags, FLAG_WINDOW_HIGHDPI))
+#endif
         {
             Vector2 scaleDpi = GetWindowScaleDPI();
             CORE.Window.screen.width = (unsigned int)roundf(CORE.Window.screen.width*scaleDpi.x);
@@ -322,10 +318,14 @@ void ToggleBorderlessWindowed(void)
                 CORE.Window.position = CORE.Window.previousPosition;
                 CORE.Window.screen = CORE.Window.previousScreen;
 
-            #if !defined(__APPLE__)
+            #if !defined(__APPLE__) && (!defined(_GLFW_WAYLAND) || defined(_GLFW_X11))
                 // Make sure to restore size considering HighDPI scaling
                 // NOTE: On Wayland, GLFW_SCALE_FRAMEBUFFER handles scaling, skip manual resize
-                if (FLAG_IS_SET(CORE.Window.flags, FLAG_WINDOW_HIGHDPI) && !IS_PLATFORM_WAYLAND())
+            #if defined(_GLFW_WAYLAND) && defined(_GLFW_X11)
+                if (FLAG_IS_SET(CORE.Window.flags, FLAG_WINDOW_HIGHDPI) && (glfwGetPlatform() != GLFW_PLATFORM_WAYLAND))
+            #else
+                if (FLAG_IS_SET(CORE.Window.flags, FLAG_WINDOW_HIGHDPI))
+            #endif
                 {
                     Vector2 scaleDpi = GetWindowScaleDPI();
                     CORE.Window.screen.width = (unsigned int)roundf(CORE.Window.screen.width*scaleDpi.x);
@@ -2049,9 +2049,13 @@ static void FramebufferSizeCallback(GLFWwindow *window, int width, int height)
             CORE.Window.screen.width = (int)roundf((float)width/scaleDpi.x);
             CORE.Window.screen.height = (int)roundf((float)height/scaleDpi.y);
             CORE.Window.screenScale = MatrixScale(scaleDpi.x, scaleDpi.y, 1.0f);
-#if !defined(__APPLE__)
+#if !defined(__APPLE__) && (!defined(_GLFW_WAYLAND) || defined(_GLFW_X11))
             // On macOS and Linux-Wayland, mouse coords are already in logical space
-            if (!IS_PLATFORM_WAYLAND()) SetMouseScale(1.0f/scaleDpi.x, 1.0f/scaleDpi.y);
+#if defined(_GLFW_WAYLAND) && defined(_GLFW_X11)
+            if (glfwGetPlatform() != GLFW_PLATFORM_WAYLAND) SetMouseScale(1.0f/scaleDpi.x, 1.0f/scaleDpi.y);
+#else
+            SetMouseScale(1.0f/scaleDpi.x, 1.0f/scaleDpi.y);
+#endif
 #endif
         }
         else
@@ -2079,9 +2083,13 @@ static void WindowContentScaleCallback(GLFWwindow *window, float scalex, float s
     // Framebuffer scaling is activated with: glfwWindowHint(GLFW_SCALE_FRAMEBUFFER, GLFW_TRUE);
     CORE.Window.screenScale = MatrixScale(scalex, scaley, 1.0f);
 
-#if !defined(__APPLE__)
+#if !defined(__APPLE__) && (!defined(_GLFW_WAYLAND) || defined(_GLFW_X11))
     // On macOS and Linux-Wayland, mouse coords are already in logical space
-    if (!IS_PLATFORM_WAYLAND()) SetMouseScale(1.0f/scalex, 1.0f/scaley);
+#if defined(_GLFW_WAYLAND) && defined(_GLFW_X11)
+    if (glfwGetPlatform() != GLFW_PLATFORM_WAYLAND) SetMouseScale(1.0f/scalex, 1.0f/scaley);
+#else
+    SetMouseScale(1.0f/scalex, 1.0f/scaley);
+#endif
 #endif
 }
 
