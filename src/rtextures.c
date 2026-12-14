@@ -4309,14 +4309,17 @@ void ImageDrawImagePro(Image *dst, Image src, Rectangle srcRec, Rectangle dstRec
                 for (int x = 0; x < (int)srcRec.width; x++)
                 {
                     colSrc = GetPixelColor(pSrc, imSrcPtr->format);
-                    if (colSrc.a == 0) continue; // Skip fully transparent pixels
-                    colDst = GetPixelColor(pDst, dst->format);
 
-                    // Fast path: Avoid blend if source has no alpha to blend
-                    if (blendRequired) colBlend = ColorAlphaBlend(colDst, colSrc, tint);
-                    else colBlend = colSrc;
+                    if (colSrc.a > 0) // Skip fully transparent pixels
+                    {
+                        colDst = GetPixelColor(pDst, dst->format);
 
-                    SetPixelColor(pDst, colBlend, dst->format);
+                        // Fast path: Avoid blend if source has no alpha to blend
+                        if (blendRequired) colBlend = ColorAlphaBlend(colDst, colSrc, tint);
+                        else colBlend = colSrc;
+
+                        SetPixelColor(pDst, colBlend, dst->format);
+                    }
 
                     pDst += bytesPerPixelDst;
                     pSrc += bytesPerPixelSrc;
@@ -4373,7 +4376,11 @@ void ImageDrawImagePro(Image *dst, Image src, Rectangle srcRec, Rectangle dstRec
         if (y0 < 0) y0 = 0;
         if (x1 > dst->width) x1 = dst->width;
         if (y1 > dst->height) y1 = dst->height;
-        if (x0 >= x1 || y0 >= y1) return;
+        if (x0 >= x1 || y0 >= y1)
+        {
+            if (useSrcMod) UnloadImage(imSrcMod);
+            return;
+        }
 
         // Colors for pixel color blending
         Color colSrc = { 0 };
