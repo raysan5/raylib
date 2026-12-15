@@ -4151,6 +4151,10 @@ void rlSetVertexAttribute(unsigned int index, int compSize, int type, bool norma
 
     size_t offsetNative = offset;
     glVertexAttribPointer(index, compSize, type, normalized, stride, (void *)offsetNative);
+    
+    // TODO: Support glVertexAttribIPointer()? Considering this is a wrapped function, 
+    // maybe 'normalized' can be reused to choose between FLOAT, FLOAT_NORM, INT...
+    // WARNING: glVertexAttribIPointer() only supported on 3.0+ or ES3
 #endif
 }
 
