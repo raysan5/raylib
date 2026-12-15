@@ -177,6 +177,16 @@ static bool UpdateWindowSizeSDL3(void)
     if (screenWidth < 1) screenWidth = 1;
     if (screenHeight < 1) screenHeight = 1;
 
+    // On fullscreen mode, strategy is ignoring high-dpi and use the framebuffer size, as PLATFORM_DESKTOP_GLFW does
+    // NOTE 1: Borderless windowed mode is considered a window, it keeps logical pixels
+    // NOTE 2: SDL window state is also checked because fullscreen can be entered asynchronously and
+    // it can be left by the user from the system (macOS), without updating FLAG_FULLSCREEN_MODE
+    if (FLAG_IS_SET(CORE.Window.flags, FLAG_FULLSCREEN_MODE) && FLAG_IS_SET(SDL_GetWindowFlags(platform.window), SDL_WINDOW_FULLSCREEN))
+    {
+        screenWidth = renderWidth;
+        screenHeight = renderHeight;
+    }
+
     CORE.Window.screen.width = screenWidth;
     CORE.Window.screen.height = screenHeight;
     CORE.Window.render.width = renderWidth;
@@ -187,6 +197,20 @@ static bool UpdateWindowSizeSDL3(void)
     platform.mouseScale = (Vector2){ (float)screenWidth/(float)windowWidth, (float)screenHeight/(float)windowHeight };
 
     return true;
+}
+
+// Update window sizes and viewport, required when the window is resized or changes between fullscreen and borderless modes
+static void RefreshWindowSizeSDL3(void)
+{
+    if (UpdateWindowSizeSDL3())
+    {
+        SetupViewport(CORE.Window.render.width, CORE.Window.render.height);
+        CORE.Window.resizedLastFrame = true;
+
+    #if defined(GRAPHICS_API_OPENGL_SOFTWARE)
+        swResize(CORE.Window.render.width, CORE.Window.render.height);
+    #endif
+    }
 }
 #endif
 
@@ -552,6 +576,11 @@ void ToggleFullscreen(void)
         {
             SDL_SetWindowFullscreen(platform.window, SDL_WINDOW_FULLSCREEN);
             FLAG_SET(CORE.Window.flags, FLAG_FULLSCREEN_MODE);
+
+        #if defined(USING_VERSION_SDL3)
+            // NOTE: Both modes are the same for SDL3 (fullscreen desktop), no event is received when changing between them
+            RefreshWindowSizeSDL3();
+        #endif
         }
     }
     else TRACELOG(LOG_WARNING, "SDL: Failed to find selected monitor");
@@ -577,6 +606,12 @@ void ToggleBorderlessWindowed(void)
         {
             SDL_SetWindowFullscreen(platform.window, SDL_WINDOW_FULLSCREEN_DESKTOP);
             FLAG_SET(CORE.Window.flags, FLAG_BORDERLESS_WINDOWED_MODE);
+
+        #if defined(USING_VERSION_SDL3)
+            // NOTE: Both modes are the same for SDL3 (fullscreen desktop), no event is received when changing between them
+            FLAG_CLEAR(CORE.Window.flags, FLAG_FULLSCREEN_MODE);
+            RefreshWindowSizeSDL3();
+        #endif
         }
     }
     else TRACELOG(LOG_WARNING, "SDL: Failed to find selected monitor");
@@ -626,6 +661,11 @@ void SetWindowState(unsigned int flags)
         {
             SDL_SetWindowFullscreen(platform.window, SDL_WINDOW_FULLSCREEN);
             FLAG_SET(CORE.Window.flags, FLAG_FULLSCREEN_MODE);
+
+        #if defined(USING_VERSION_SDL3)
+            // NOTE: Both modes are the same for SDL3 (fullscreen desktop), no event is received when changing between them
+            RefreshWindowSizeSDL3();
+        #endif
         }
         else TRACELOG(LOG_WARNING, "SDL: Failed to find selected monitor");
     }
@@ -1635,18 +1675,12 @@ void PollInputEvents(void)
                     case SDL_WINDOWEVENT_SIZE_CHANGED:
                     #if defined(USING_VERSION_SDL3)
                     case SDL_EVENT_WINDOW_DISPLAY_SCALE_CHANGED:
+                    case SDL_EVENT_WINDOW_ENTER_FULLSCREEN:
+                    case SDL_EVENT_WINDOW_LEAVE_FULLSCREEN:
                     {
                         // SDL3 reports the new window size in points (SDL_EVENT_WINDOW_RESIZED) and in pixels
                         // (SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED) as separate events: both sizes are read again from the window
-                        if (UpdateWindowSizeSDL3())
-                        {
-                            SetupViewport(CORE.Window.render.width, CORE.Window.render.height);
-                            CORE.Window.resizedLastFrame = true;
-
-                        #if defined(GRAPHICS_API_OPENGL_SOFTWARE)
-                            swResize(CORE.Window.render.width, CORE.Window.render.height);
-                        #endif
-                        }
+                        RefreshWindowSizeSDL3();
                     } break;
                     #else
                     {
