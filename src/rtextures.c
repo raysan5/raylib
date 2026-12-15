@@ -4242,17 +4242,6 @@ void ImageDrawImagePro(Image *dst, Image src, Rectangle srcRec, Rectangle dstRec
     dstRec.x -= origin.x;
     dstRec.y -= origin.y;
 
-    // Destination rectangle out-of-bounds security checks
-    // NOTE: Destination rectangle is cropped to valid rectangle
-    if (dstRec.x < 0) { srcRec.x -= dstRec.x; srcRec.width += dstRec.x; dstRec.x = 0; }
-    else if ((dstRec.x + srcRec.width) > dst->width) srcRec.width = dst->width - dstRec.x;
-    if (dstRec.y < 0) { srcRec.y -= dstRec.y; srcRec.height += dstRec.y; dstRec.y = 0; }
-    else if ((dstRec.y + srcRec.height) > dst->height) srcRec.height = dst->height - dstRec.y;
-
-    // Validate source rectangle to not be bigger than destination image size
-    if (dst->width < srcRec.width) srcRec.width = (float)dst->width;
-    if (dst->height < srcRec.height) srcRec.height = (float)dst->height;
-
     // This blitting method is quite fast! The process followed is:
     // for every pixel -> [get_src_format/get_dst_format -> blend -> format_to_dst]
     // Some optimization ideas:
@@ -4265,9 +4254,9 @@ void ImageDrawImagePro(Image *dst, Image src, Rectangle srcRec, Rectangle dstRec
     //    [-] GetPixelColor(): Get Vector4 instead of Color, easier for ColorAlphaBlend()
     //    [-] Support 16bit and 32bit (float) channels drawing
 
-    // Fast path: Avoid blend if source has no alpha to blend
+    // Fast path: Avoid blend if source has no alpha to blend and tint is white
     bool blendRequired = true;
-    if ((tint.a == 255) &&
+    if ((tint.r == 255) && (tint.g == 255) && (tint.b == 255) && (tint.a == 255) &&
         ((imSrcPtr->format == PIXELFORMAT_UNCOMPRESSED_GRAYSCALE) ||
         (imSrcPtr->format == PIXELFORMAT_UNCOMPRESSED_R5G6B5) ||
         (imSrcPtr->format == PIXELFORMAT_UNCOMPRESSED_R8G8B8) ||
@@ -4287,6 +4276,24 @@ void ImageDrawImagePro(Image *dst, Image src, Rectangle srcRec, Rectangle dstRec
     // so it requires a different (slower) approach
     if (!rotation)
     {
+        // Destination rectangle out-of-bounds security checks
+        // NOTE: Destination rectangle is cropped to valid rectangle
+        if (dstRec.x < 0) { srcRec.x -= dstRec.x; srcRec.width += dstRec.x; dstRec.x = 0; }
+        else if ((dstRec.x + srcRec.width) > dst->width) srcRec.width = dst->width - dstRec.x;
+        if (dstRec.y < 0) { srcRec.y -= dstRec.y; srcRec.height += dstRec.y; dstRec.y = 0; }
+        else if ((dstRec.y + srcRec.height) > dst->height) srcRec.height = dst->height - dstRec.y;
+
+        // Validate source rectangle to not be bigger than destination image size
+        if (dst->width < srcRec.width) srcRec.width = (float)dst->width;
+        if (dst->height < srcRec.height) srcRec.height = (float)dst->height;
+
+        // Destination rectangle fully outside destination image, nothing to draw
+        if ((srcRec.width <= 0) || (srcRec.height <= 0))
+        {
+            if (useSrcMod) UnloadImage(imSrcMod);
+            return;
+        }
+
         unsigned char *pSrcBase = (unsigned char *)imSrcPtr->data + ((int)srcRec.y*imSrcPtr->width + (int)srcRec.x)*bytesPerPixelSrc;
         unsigned char *pDstBase = (unsigned char *)dst->data + ((int)dstRec.y*dst->width + (int)dstRec.x)*bytesPerPixelDst;
 
@@ -4310,7 +4317,7 @@ void ImageDrawImagePro(Image *dst, Image src, Rectangle srcRec, Rectangle dstRec
                 {
                     colSrc = GetPixelColor(pSrc, imSrcPtr->format);
 
-                    // NOTE: Avoid procssing transparent pixels
+                    // NOTE: Avoid processing transparent pixels
                     if (colSrc.a > 0)
                     {
                         colDst = GetPixelColor(pDst, dst->format);
@@ -4416,30 +4423,18 @@ void ImageDrawImagePro(Image *dst, Image src, Rectangle srcRec, Rectangle dstRec
                 // Convert to source image coordinates
                 int sourceX = (int)(srcRec.x + u*srcRec.width);
                 int sourceY = (int)(srcRec.y + v*srcRec.height);
-                if ((sourceX < 0) || (sourceX >= src.width) || (sourceY < 0) || (sourceY >= src.height)) continue;
+                if ((sourceX < 0) || (sourceX >= imSrcPtr->width) || (sourceY < 0) || (sourceY >= imSrcPtr->height)) continue;
 
-                unsigned char *pSrc = (unsigned char *)src.data + (sourceY*src.width + sourceX)*bytesPerPixelSrc;
+                unsigned char *pSrc = (unsigned char *)imSrcPtr->data + (sourceY*imSrcPtr->width + sourceX)*bytesPerPixelSrc;
                 unsigned char *pDst = (unsigned char *)dst->data + (y*dst->width + x)*bytesPerPixelDst;
 
-                colSrc = GetPixelColor(pSrc, src.format);
+                colSrc = GetPixelColor(pSrc, imSrcPtr->format);
                 if (colSrc.a == 0) continue; // Skip fully transparent pixels
                 colDst = GetPixelColor(pDst, dst->format);
 
                 // NOTE: Only compute alpha blending if source has alpha to blend
                 if (blendRequired) colBlend = ColorAlphaBlend(colDst, colSrc, tint);
-                else
-                {
-                    // Even when alpha blending is unnecessary, tint still
-                    // needs to be applied if RGB tint differs from white
-                    if ((tint.r != 255) || (tint.g != 255) || (tint.b != 255))
-                    {
-                        colBlend.r = (unsigned char)((colSrc.r*tint.r)/255);
-                        colBlend.g = (unsigned char)((colSrc.g*tint.g)/255);
-                        colBlend.b = (unsigned char)((colSrc.b*tint.b)/255);
-                        colBlend.a = colSrc.a;
-                    }
-                    else colBlend = colSrc;
-                }
+                else colBlend = colSrc;
 
                 SetPixelColor(pDst, colBlend, dst->format);
             }
