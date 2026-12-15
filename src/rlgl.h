@@ -3403,6 +3403,12 @@ unsigned int rlLoadTextureDepth(int width, int height, bool useRenderBuffer)
 {
     unsigned int id = 0;
     if (!isGpuReady) { TRACELOG(RL_LOG_WARNING, "GL: GPU is not ready to load data, trying to load before InitWindow()?"); return id; }
+    
+    // TODO: Support FLOAT 32bit Depth texture if supported
+    // NOTE: That 'useRenderBuffer' bool as input parameter is ugly, afaik, 
+    // it's one of the very few raylib function accepting a config bool input parameter,
+    // it can probably be improved with a 'type' param: DEPTH_TEXTURE_24BIT, DEPTH_RENDERBUFFER_16BIT, DEPTH_TEXTURE_FLOAT32...
+    // despite I try to minimize enums
 
 #if defined(GRAPHICS_API_OPENGL_33) || defined(GRAPHICS_API_OPENGL_ES2)
     // In case depth textures were not supported, force renderbuffer usage
