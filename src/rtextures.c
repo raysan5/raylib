@@ -4204,6 +4204,18 @@ void ImageDrawImageRec(Image *dst, Image src, Rectangle srcRec, Vector2 position
 // Draw a part of an image defined by a rectangle into destination rectangle, with scaling and rotation, within an image
 void ImageDrawImagePro(Image *dst, Image src, Rectangle srcRec, Rectangle dstRec, Vector2 origin, float rotation, Color tint)
 {
+    // This blitting method is quite fast! The process followed is:
+    // for every pixel -> [get_src_format/get_dst_format -> blend -> format_to_dst]
+    // Some optimization considered:
+    //    [x] Avoid creating source copy if not required (no resize required)
+    //    [x] Optimize ImageResize() for pixel format (alternative: ImageResizeNN())
+    //    [x] Optimize ColorAlphaBlend() to avoid processing (alpha = 0) and (alpha = 1)
+    //    [x] Optimize ColorAlphaBlend() for faster operations (maybe avoiding divs?)
+    //    [x] Consider fast path: no alpha blending required cases (src has no alpha, tint is WHITE)
+    //    [x] Consider fast path: same src/dst format with no alpha -> direct line copy
+    //    [-] GetPixelColor(): Get Vector4 instead of Color, easier for ColorAlphaBlend()
+    //    [-] Support 16bit and 32bit (float) channels drawing
+
     // Security checks to avoid program crash
     if ((dst == NULL) || (dst->data == NULL) || (dst->width <= 0) || (dst->height <= 0) ||
         (src.data == NULL) || (src.width <= 0) || (src.height <= 0)) return;
@@ -4214,9 +4226,9 @@ void ImageDrawImagePro(Image *dst, Image src, Rectangle srcRec, Rectangle dstRec
         return;
     }
 
-    Image imSrcMod = { 0 };     // Source copy (in case it was required)
-    Image *imSrcPtr = &src;     // Pointer to source image
-    bool useSrcMod = false;     // Track source copy required
+    Image imSrcScaled = { 0 };  // Imge source copy (in case it requires scaling)
+    Image *imSrcPtr = &src;     // Pointer to source image to use
+    bool useSrcScaled = false;  // Flag to use scaled source image
 
     // Source rectangle out-of-bounds security checks
     // NOTE: Source rectangle is cropped to valid rectangle
@@ -4224,17 +4236,19 @@ void ImageDrawImagePro(Image *dst, Image src, Rectangle srcRec, Rectangle dstRec
     if (srcRec.y < 0) { srcRec.height += srcRec.y; srcRec.y = 0; }
     if ((srcRec.x + srcRec.width) > src.width) srcRec.width = src.width - srcRec.x;
     if ((srcRec.y + srcRec.height) > src.height) srcRec.height = src.height - srcRec.y;
+    
+    // NOTE: Destination rectangle limits are checked independently on each rotated/unrotated draw path
 
     // Check if source rectangle needs to be resized to destination rectangle
     // In that case, make a copy of source, and apply all required transform
     if (((int)srcRec.width != (int)dstRec.width) || ((int)srcRec.height != (int)dstRec.height))
     {
-        imSrcMod = ImageFromImage(src, srcRec); // Create image from another image
-        ImageResize(&imSrcMod, (int)dstRec.width, (int)dstRec.height); // Resize to destination rectangle
-        srcRec = (Rectangle){ 0, 0, (float)imSrcMod.width, (float)imSrcMod.height };
+        imSrcScaled = ImageFromImage(src, srcRec); // Create image from another image
+        ImageResize(&imSrcScaled, (int)dstRec.width, (int)dstRec.height); // Resize to destination rectangle
+        srcRec = (Rectangle){ 0, 0, (float)imSrcScaled.width, (float)imSrcScaled.height };
 
-        imSrcPtr = &imSrcMod;
-        useSrcMod = true;
+        imSrcPtr = &imSrcScaled;
+        useSrcScaled = true;
     }
 
     // Origin is considered as an offset from top-left corner
@@ -4242,19 +4256,9 @@ void ImageDrawImagePro(Image *dst, Image src, Rectangle srcRec, Rectangle dstRec
     dstRec.x -= origin.x;
     dstRec.y -= origin.y;
 
-    // This blitting method is quite fast! The process followed is:
-    // for every pixel -> [get_src_format/get_dst_format -> blend -> format_to_dst]
-    // Some optimization ideas:
-    //    [x] Avoid creating source copy if not required (no resize required)
-    //    [x] Optimize ImageResize() for pixel format (alternative: ImageResizeNN())
-    //    [x] Optimize ColorAlphaBlend() to avoid processing (alpha = 0) and (alpha = 1)
-    //    [x] Optimize ColorAlphaBlend() for faster operations (maybe avoiding divs?)
-    //    [x] Consider fast path: no alpha blending required cases (src has no alpha)
-    //    [x] Consider fast path: same src/dst format with no alpha -> direct line copy
-    //    [-] GetPixelColor(): Get Vector4 instead of Color, easier for ColorAlphaBlend()
-    //    [-] Support 16bit and 32bit (float) channels drawing
-
-    // Fast path: Avoid blend if source has no alpha to blend and tint is white
+    // Fast path: Avoid blend if source has no alpha and tint is WHITE
+    // TODO: Tint actually breaks the pourpose of this blending fast-path,
+    // maybe it can be considered in some other better way...
     bool blendRequired = true;
     if ((tint.r == 255) && (tint.g == 255) && (tint.b == 255) && (tint.a == 255) &&
         ((imSrcPtr->format == PIXELFORMAT_UNCOMPRESSED_GRAYSCALE) ||
@@ -4290,7 +4294,7 @@ void ImageDrawImagePro(Image *dst, Image src, Rectangle srcRec, Rectangle dstRec
         // Destination rectangle fully outside destination image, nothing to draw
         if ((srcRec.width <= 0) || (srcRec.height <= 0))
         {
-            if (useSrcMod) UnloadImage(imSrcMod);
+            if (useSrcScaled) UnloadImage(imSrcScaled);
             return;
         }
 
@@ -4312,17 +4316,17 @@ void ImageDrawImagePro(Image *dst, Image src, Rectangle srcRec, Rectangle dstRec
             if (!blendRequired && (rotation == 0.0f) && (imSrcPtr->format == dst->format)) memcpy(pDst, pSrc, (int)(srcRec.width)*bytesPerPixelSrc);
             else
             {
-                // Slow path: moving pixel per pixel
+                // Slow path: moving pixel by pixel
                 for (int x = 0; x < (int)srcRec.width; x++)
                 {
                     colSrc = GetPixelColor(pSrc, imSrcPtr->format);
 
-                    // NOTE: Avoid processing transparent pixels
+                    // NOTE: Only process non-transparent pixels
                     if (colSrc.a > 0)
                     {
                         colDst = GetPixelColor(pDst, dst->format);
 
-                        // Fast path: Avoid blend if source has no alpha to blend
+                        // Fast path: Avoid blend if source has no alpha to blend and tint is WHITE
                         if (blendRequired) colBlend = ColorAlphaBlend(colDst, colSrc, tint);
                         else colBlend = colSrc;
 
@@ -4384,9 +4388,9 @@ void ImageDrawImagePro(Image *dst, Image src, Rectangle srcRec, Rectangle dstRec
         if (y0 < 0) y0 = 0;
         if (x1 > dst->width) x1 = dst->width;
         if (y1 > dst->height) y1 = dst->height;
-        if (x0 >= x1 || y0 >= y1)
+        if ((x0 >= x1) || (y0 >= y1))
         {
-            if (useSrcMod) UnloadImage(imSrcMod);
+            if (useSrcScaled) UnloadImage(imSrcScaled);
             return;
         }
 
@@ -4441,9 +4445,12 @@ void ImageDrawImagePro(Image *dst, Image src, Rectangle srcRec, Rectangle dstRec
         }
     }
 
-    if (useSrcMod) UnloadImage(imSrcMod);     // Unload source modified image
+    if (useSrcScaled) UnloadImage(imSrcScaled);     // Unload source modified image
 
-    // WARNING: Process mipmaps if required
+/*
+    // Process all image mipmaps if available
+    // NOTE: This step can be probably omitted if considering Image API to be a simple 2D rasterizer,
+    // commenting code but laving it here as reference, in case it could be needed in a future
     if ((dst->mipmaps > 1) && (src.mipmaps > 1))
     {
         Image imMipmapDst = *dst;
@@ -4474,6 +4481,7 @@ void ImageDrawImagePro(Image *dst, Image src, Rectangle srcRec, Rectangle dstRec
         // NOTE: Alternatively, mipmaps could be automatically regenerated at user side (if not custom mipmaps)
         ImageDrawImagePro(&imMipmapDst, imMipmapSrc, mipmapSrcRec, mipmapDstRec, (Vector2){ 0 }, 0.0f, tint);
     }
+*/
 }
 
 // Draw text (default font) within an image (destination)
