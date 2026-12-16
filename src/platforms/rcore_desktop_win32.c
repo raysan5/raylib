@@ -946,6 +946,7 @@ static LPCWSTR GetCursorName(int cursor)
     return name;
 }
 
+// Check if mouse cursor is inside the window client area
 static bool IsCursorInClientArea(void)
 {
     POINT cursorPosition = { 0 };
@@ -3038,7 +3039,7 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lpara
         case WM_SETCURSOR:
         {
             // Called when mouse moves, enters/leaves window...
-            if ((LOWORD(lparam) == HTCLIENT))
+            if (LOWORD(lparam) == HTCLIENT)
             {
                 SetCursor(CORE.Input.Mouse.cursorHidden? NULL : platform.cursorHandle);
                 return TRUE;
