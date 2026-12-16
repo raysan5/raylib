@@ -191,6 +191,8 @@ typedef struct {
     HICON largeIcon;        // Large icon typically used for the taskbar
     HICON smallIcon;        // Small icon typically used for the window's title bar
 
+    HCURSOR cursorHandle;   // System cursor handle
+
     // Software renderer variables
     HDC hdcmem;             // Memory graphic context handler
     HBITMAP hbitmap;        // GDI bitmap handler
@@ -942,6 +944,22 @@ static LPCWSTR GetCursorName(int cursor)
     }
 
     return name;
+}
+
+static bool IsCursorInClientArea(void)
+{
+    POINT cursorPosition = { 0 };
+    if (!GetCursorPos(&cursorPosition)) return false;
+    if (WindowFromPoint(cursorPosition) != platform.hwnd) return false;
+
+    RECT area = { 0 };
+    if (!GetClientRect(platform.hwnd, &area)) return false;
+
+    POINT origin = { 0 };
+    if (!ClientToScreen(platform.hwnd, &origin)) return false;
+    OffsetRect(&area, origin.x, origin.y);
+
+    return (PtInRect(&area, cursorPosition) != 0);
 }
 
 // Delete platform.smallIcon and platform.largeIcon
@@ -1863,7 +1881,7 @@ Image GetClipboardImage(void)
 // Show mouse cursor
 void ShowCursor(void)
 {
-    SetCursor(LoadCursorW(NULL, (LPCWSTR)IDC_ARROW));
+    if (IsCursorInClientArea()) SetCursor(platform.cursorHandle);
     CORE.Input.Mouse.cursorHidden = false;
 }
 
@@ -1872,7 +1890,7 @@ void HideCursor(void)
 {
     // NOTE: Using SetCursor() instead of ShowCursor() because
     // it makes it easy to only hide the cursor while it's inside the client area
-    SetCursor(NULL);
+    if (IsCursorInClientArea()) SetCursor(NULL);
     CORE.Input.Mouse.cursorHidden = true;
 }
 
@@ -2063,8 +2081,9 @@ void SetMouseCursor(int cursor)
     HCURSOR hcursor = LoadCursorW(NULL, cursorName);
     if (!hcursor) TRACELOG(LOG_ERROR, "WIN32: Failed to load requested cursor [ERROR: %lu]", GetLastError());
 
-    SetCursor(hcursor);
-    CORE.Input.Mouse.cursorHidden = false;
+    if (IsCursorInClientArea() && !CORE.Input.Mouse.cursorHidden) SetCursor(hcursor);
+    CORE.Input.Mouse.cursor = cursor;
+    platform.cursorHandle = hcursor;
 }
 
 // Get physical key name
@@ -2462,6 +2481,8 @@ int InitPlatform(void)
     CORE.Window.screenMax.width = 9999;
     CORE.Window.screenMax.height = 9999;
 
+    platform.cursorHandle = LoadCursorW(NULL, (LPCWSTR)IDC_ARROW);
+
     LoadWin32FunctionPointers();
 
     SetProcessDpiAwareCompat();
@@ -2475,7 +2496,7 @@ int InitPlatform(void)
         .lpfnWndProc = WndProc,                         // Custom procedure assigned
         .cbWndExtra = sizeof(LONG_PTR),                 // extra space for the Tuple object ptr
         .hInstance = hInstance,
-        .hCursor = LoadCursorW(NULL, (LPCWSTR)IDC_ARROW), // TODO: Check if this is really required, since WM_SETCURSOR event is processed
+        .hCursor = platform.cursorHandle,
         .lpszClassName = CLASS_NAME                     // Class name: L"raylibWindow"
     };
 
@@ -3017,10 +3038,10 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lpara
         case WM_SETCURSOR:
         {
             // Called when mouse moves, enters/leaves window...
-            if (LOWORD(lparam) == HTCLIENT)
+            if ((LOWORD(lparam) == HTCLIENT))
             {
-                SetCursor(CORE.Input.Mouse.cursorHidden? NULL : LoadCursorW(NULL, (LPCWSTR)IDC_ARROW));
-                return 0;
+                SetCursor(CORE.Input.Mouse.cursorHidden? NULL : platform.cursorHandle);
+                return TRUE;
             }
 
             result = DefWindowProcW(hwnd, msg, wparam, lparam);
