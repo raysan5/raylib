@@ -21,7 +21,7 @@
 //----------------------------------------------------------------------------------
 // Module Functions Declaration
 //----------------------------------------------------------------------------------
-static char *GetDataAsHexText(const unsigned int *data, int dataSize);
+static char *GetDataAsHexText(const unsigned int *data, int dataSize, bool littleEndian);
 
 //------------------------------------------------------------------------------------
 // Program main entry point
@@ -96,13 +96,13 @@ int main(void)
 
             GuiSetStyle(TEXTBOX, TEXT_READONLY, 1);
             GuiLabel((Rectangle){ 40, 200, 120, 32 }, "CRC32 [32 bit]:");
-            GuiTextBox((Rectangle){ 40 + 120, 200, 720 - 120, 32 }, GetDataAsHexText(&hashCRC32, 1), 120, false);
+            GuiTextBox((Rectangle){ 40 + 120, 200, 720 - 120, 32 }, GetDataAsHexText(&hashCRC32, 1, false), 120, false);
             GuiLabel((Rectangle){ 40, 200 + 36, 120, 32 }, "MD5 [128 bit]:");
-            GuiTextBox((Rectangle){ 40 + 120, 200 + 36, 720 - 120, 32 }, GetDataAsHexText(hashMD5, 4), 120, false);
+            GuiTextBox((Rectangle){ 40 + 120, 200 + 36, 720 - 120, 32 }, GetDataAsHexText(hashMD5, 4, true), 120, false);
             GuiLabel((Rectangle){ 40, 200 + 36*2, 120, 32 }, "SHA1 [160 bit]:");
-            GuiTextBox((Rectangle){ 40 + 120, 200 + 36*2, 720 - 120, 32 }, GetDataAsHexText(hashSHA1, 5), 120, false);
+            GuiTextBox((Rectangle){ 40 + 120, 200 + 36*2, 720 - 120, 32 }, GetDataAsHexText(hashSHA1, 5, false), 120, false);
             GuiLabel((Rectangle){ 40, 200 + 36*3, 120, 32 }, "SHA256 [256 bit]:");
-            GuiTextBox((Rectangle){ 40 + 120, 200 + 36*3, 720 - 120, 32 }, GetDataAsHexText(hashSHA256, 8), 120, false);
+            GuiTextBox((Rectangle){ 40 + 120, 200 + 36*3, 720 - 120, 32 }, GetDataAsHexText(hashSHA256, 8, false), 120, false);
 
             GuiSetState(STATE_FOCUSED);
             GuiLabel((Rectangle){ 40, 200 + 36*5 - 30, 320, 32 }, "BONUS - BAS64 ENCODED STRING:");
@@ -128,14 +128,23 @@ int main(void)
 //----------------------------------------------------------------------------------
 // Module Functions Definition
 //----------------------------------------------------------------------------------
-static char *GetDataAsHexText(const unsigned int *data, int dataSize)
+static char *GetDataAsHexText(const unsigned int *data, int dataSize, bool littleEndian)
 {
     static char text[128] = { 0 };
     memset(text, 0, 128);
 
     if ((data != NULL) && (dataSize > 0) && (dataSize < ((128/8) - 1)))
     {
-        for (int i = 0; i < dataSize; i++) TextCopy(text + i*8, TextFormat("%08X", data[i]));
+        // MD5 digest bytes are the little-endian encoding of each hash word,
+        // while CRC32 and the SHA hashes print most-significant byte first
+        for (int i = 0; i < dataSize; i++)
+        {
+            for (int j = 0; j < 4; j++)
+            {
+                int shift = (littleEndian? j : (3 - j))*8;
+                TextCopy(text + i*8 + j*2, TextFormat("%02X", (data[i] >> shift) & 0xFF));
+            }
+        }
     }
     else TextCopy(text, "00000000");
 
