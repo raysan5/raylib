@@ -330,7 +330,7 @@ Uint8 SDL_EventState(Uint32 type, int state)
     {
         case SDL_DISABLE: SDL_SetEventEnabled(type, false); break;
         case SDL_ENABLE: SDL_SetEventEnabled(type, true); break;
-        default: TRACELOG(LOG_WARNING, "SDL: Event state of unknow type");
+        default: TRACELOG(LOG_WARNING, "SDL: Event state of unknown type");
     }
 
     return stateBefore;

@@ -593,7 +593,7 @@ static void LoadWin32FunctionPointers(void)
         xinput = LoadLibraryW(xinputDllNames[i]);
         if (xinput != NULL)
         {
-            // Attempt to get undocumented XInputGetStateEx. This allows the win32 backend to read the the center Xbox guide button
+            // Attempt to get undocumented XInputGetStateEx. This allows the win32 backend to read the center Xbox guide button
             pXInputGetState = (XInputGetStateProc)GetProcAddress(xinput, (LPCSTR)100);
             if (pXInputGetState == NULL) pXInputGetState = (XInputGetStateProc)GetProcAddress(xinput, "XInputGetState");
 

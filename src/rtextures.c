@@ -3876,7 +3876,7 @@ void ImageDrawRectangleRec(Image *dst, Rectangle rec, Color color)
     if (rec.width < 0) rec.width = 0;
     if (rec.height < 0) rec.height = 0;
 
-    // Clamp the size the the image bounds
+    // Clamp the size to the image bounds
     if ((rec.x + rec.width) >= dst->width) rec.width = dst->width - rec.x;
     if ((rec.y + rec.height) >= dst->height) rec.height = dst->height - rec.y;
 
