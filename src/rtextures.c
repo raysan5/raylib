@@ -1895,6 +1895,12 @@ void ImageResizeCanvas(Image *image, int newWidth, int newHeight, int offsetX, i
     // Security check to avoid program crash
     if ((image->data == NULL) || (image->width == 0) || (image->height == 0)) return;
 
+    if ((newWidth <= 0) || (newHeight <= 0))
+    {
+        TRACELOG(LOG_WARNING, "IMAGE: Canvas size must be greater than zero");
+        return;
+    }
+
     if (image->mipmaps > 1) TRACELOG(LOG_WARNING, "Image manipulation only applied to base mipmap level");
     if (image->format >= PIXELFORMAT_COMPRESSED_DXT1_RGB) TRACELOG(LOG_WARNING, "Image manipulation not supported for compressed formats");
     else if ((newWidth != image->width) || (newHeight != image->height))
@@ -1935,9 +1941,10 @@ void ImageResizeCanvas(Image *image, int newWidth, int newHeight, int offsetX, i
         for (int y = 1; y < newHeight; y++) memcpy(resizedData + y*newWidth*bytesPerPixel, resizedData, newWidth*bytesPerPixel);
 
         // Copy old image to resized canvas
+        // NOTE: Nothing to copy if the image ends up fully outside the canvas
         int dstOffsetSize = ((int)dstPos.y*newWidth + (int)dstPos.x)*bytesPerPixel;
 
-        for (int y = 0; y < (int)srcRec.height; y++)
+        for (int y = 0; (srcRec.width > 0) && (y < (int)srcRec.height); y++)
         {
             memcpy(resizedData + dstOffsetSize, ((unsigned char *)image->data) + ((y + (int)srcRec.y)*image->width + (int)srcRec.x)*bytesPerPixel, (int)srcRec.width*bytesPerPixel);
             dstOffsetSize += (newWidth*bytesPerPixel);
