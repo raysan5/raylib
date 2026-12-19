@@ -66,6 +66,7 @@ This is a set of recommendations and guidelines for binding authors, meant to he
 | [jaylib](https://github.com/electronstudio/jaylib/)                                      | **6.0**          | [Java](https://en.wikipedia.org/wiki/Java_(programming_language))       | GPLv3+CE             |
 | [raylib-j](https://github.com/CreedVI/Raylib-J)                                          | 4.2              | [Java](https://en.wikipedia.org/wiki/Java_(programming_language))       | Zlib                 |
 | [Raylib.jl](https://github.com/chengchingwen/Raylib.jl)                                  | 4.2              | [Julia](https://julialang.org)                                          | Zlib                 |
+| [raylib-km](https://github.com/puffball1567/raylib-km)                                   | **6.2**          | [Kinmokusei](https://github.com/puffball1567/kinmokusei)                | Zlib                 |
 | [KaylibKit](https://codeberg.org/Kenta/KaylibKit)                                        | 4.5              | [Kotlin/native](https://kotlinlang.org)                                 | Zlib                 |
 | [raylib-lua](https://github.com/TSnake41/raylib-lua)                                     | 5.5              | [Lua](http://www.lua.org)                                               | ISC                  |
 | [raylib-lua-bindings](https://github.com/legendaryredfox/raylib-lua-bindings)            | **6.2**          | [Lua](http://www.lua.org)                                               | MIT                  |
