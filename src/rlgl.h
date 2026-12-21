@@ -3403,9 +3403,9 @@ unsigned int rlLoadTextureDepth(int width, int height, bool useRenderBuffer)
 {
     unsigned int id = 0;
     if (!isGpuReady) { TRACELOG(RL_LOG_WARNING, "GL: GPU is not ready to load data, trying to load before InitWindow()?"); return id; }
-    
+
     // TODO: Support FLOAT 32bit Depth texture if supported
-    // NOTE: That 'useRenderBuffer' bool as input parameter is ugly, afaik, 
+    // NOTE: That 'useRenderBuffer' bool as input parameter is ugly, afaik,
     // it's one of the very few raylib function accepting a config bool input parameter,
     // it can probably be improved with a 'type' param: DEPTH_TEXTURE_24BIT, DEPTH_RENDERBUFFER_16BIT, DEPTH_TEXTURE_FLOAT32...
     // despite I try to minimize enums
@@ -4157,8 +4157,8 @@ void rlSetVertexAttribute(unsigned int index, int compSize, int type, bool norma
 
     size_t offsetNative = offset;
     glVertexAttribPointer(index, compSize, type, normalized, stride, (void *)offsetNative);
-    
-    // TODO: Support glVertexAttribIPointer()? Considering this is a wrapped function, 
+
+    // TODO: Support glVertexAttribIPointer()? Considering this is a wrapped function,
     // maybe 'normalized' can be reused to choose between FLOAT, FLOAT_NORM, INT...
     // WARNING: glVertexAttribIPointer() only supported on 3.0+ or ES3
 #endif
@@ -4702,7 +4702,7 @@ void rlBindImageTexture(unsigned int id, unsigned int index, int format, bool re
     unsigned int glType = 0;
 
     rlGetGlTextureFormats(format, &glInternalFormat, &glFormat, &glType);
-    
+
     // NOTE: Shader access to image data can be: GL_READ_ONLY, GL_WRITE_ONLY, or GL_READ_WRITE
     glBindImageTexture(index, id, 0, 0, 0, readonly? GL_READ_ONLY : GL_READ_WRITE, glInternalFormat);
 #else
