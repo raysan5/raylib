@@ -2202,9 +2202,10 @@ void ImageBlurGaussian(Image *image, int blurSize)
             float avgG = 0.0f;
             float avgB = 0.0f;
             float avgAlpha = 0.0f;
-            int convolutionSize = blurSize;
+            // NOTE: Initial window can not go past the end of the row
+            int convolutionSize = (blurSize < image->width)? blurSize : image->width;
 
-            for (int i = 0; i < blurSize; i++)
+            for (int i = 0; i < convolutionSize; i++)
             {
                 avgR += pixelsCopy1[row*image->width + i].x;
                 avgG += pixelsCopy1[row*image->width + i].y;
@@ -2246,9 +2247,10 @@ void ImageBlurGaussian(Image *image, int blurSize)
             float avgG = 0.0f;
             float avgB = 0.0f;
             float avgAlpha = 0.0f;
-            int convolutionSize = blurSize;
+            // NOTE: Initial window can not go past the end of the column
+            int convolutionSize = (blurSize < image->height)? blurSize : image->height;
 
-            for (int i = 0; i < blurSize; i++)
+            for (int i = 0; i < convolutionSize; i++)
             {
                 avgR += pixelsCopy2[i*image->width + col].x;
                 avgG += pixelsCopy2[i*image->width + col].y;
