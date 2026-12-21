@@ -5890,6 +5890,64 @@ void SetPixelColor(void *dstPtr, Color color, int format)
             ((unsigned char *)dstPtr)[3] = color.a;
 
         } break;
+        case PIXELFORMAT_UNCOMPRESSED_R32:
+        {
+            // NOTE: Normalize color to float value [0.0f..1.0f]
+            Vector4 coln = { (float)color.r/255.0f, (float)color.g/255.0f, (float)color.b/255.0f, (float)color.a/255.0f };
+
+            ((float *)dstPtr)[0] = coln.x;
+
+        } break;
+        case PIXELFORMAT_UNCOMPRESSED_R32G32B32:
+        {
+            // NOTE: Normalize color to float value [0.0f..1.0f]
+            Vector4 coln = { (float)color.r/255.0f, (float)color.g/255.0f, (float)color.b/255.0f, (float)color.a/255.0f };
+
+            ((float *)dstPtr)[0] = coln.x;
+            ((float *)dstPtr)[1] = coln.y;
+            ((float *)dstPtr)[2] = coln.z;
+
+        } break;
+        case PIXELFORMAT_UNCOMPRESSED_R32G32B32A32:
+        {
+            // NOTE: Normalize color to float value [0.0f..1.0f]
+            Vector4 coln = { (float)color.r/255.0f, (float)color.g/255.0f, (float)color.b/255.0f, (float)color.a/255.0f };
+
+            ((float *)dstPtr)[0] = coln.x;
+            ((float *)dstPtr)[1] = coln.y;
+            ((float *)dstPtr)[2] = coln.z;
+            ((float *)dstPtr)[3] = coln.w;
+
+        } break;
+        case PIXELFORMAT_UNCOMPRESSED_R16:
+        {
+            // NOTE: Normalize color to float value [0.0f..1.0f]
+            Vector4 coln = { (float)color.r/255.0f, (float)color.g/255.0f, (float)color.b/255.0f, (float)color.a/255.0f };
+
+            ((unsigned short *)dstPtr)[0] = FloatToHalf(coln.x);
+
+        } break;
+        case PIXELFORMAT_UNCOMPRESSED_R16G16B16:
+        {
+            // NOTE: Normalize color to float value [0.0f..1.0f]
+            Vector4 coln = { (float)color.r/255.0f, (float)color.g/255.0f, (float)color.b/255.0f, (float)color.a/255.0f };
+
+            ((unsigned short *)dstPtr)[0] = FloatToHalf(coln.x);
+            ((unsigned short *)dstPtr)[1] = FloatToHalf(coln.y);
+            ((unsigned short *)dstPtr)[2] = FloatToHalf(coln.z);
+
+        } break;
+        case PIXELFORMAT_UNCOMPRESSED_R16G16B16A16:
+        {
+            // NOTE: Normalize color to float value [0.0f..1.0f]
+            Vector4 coln = { (float)color.r/255.0f, (float)color.g/255.0f, (float)color.b/255.0f, (float)color.a/255.0f };
+
+            ((unsigned short *)dstPtr)[0] = FloatToHalf(coln.x);
+            ((unsigned short *)dstPtr)[1] = FloatToHalf(coln.y);
+            ((unsigned short *)dstPtr)[2] = FloatToHalf(coln.z);
+            ((unsigned short *)dstPtr)[3] = FloatToHalf(coln.w);
+
+        } break;
         default: break;
     }
 }
