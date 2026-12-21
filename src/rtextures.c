@@ -3407,12 +3407,23 @@ void ImageClearBackground(Image *dst, Color color)
 
 // Draw pixel within an image
 // NOTE: Compressed image formats not supported
-// TODO: Consider alpha blending? Currently just using src alpha
 void ImageDrawPixel(Image *dst, int x, int y, Color color)
 {
     // Security check to avoid program crash
-    if ((dst->data == NULL) || (x < 0) || (x >= dst->width) || (y < 0) || (y >= dst->height)) return;
+    if ((dst->data == NULL) || (x < 0) || (x >= dst->width) || (y < 0) || (y >= dst->height) || (color.a == 0)) return;
 
+    int strideDst = GetPixelDataSize(dst->width, 1, dst->format);
+    int bytesPerPixelDst = strideDst/(dst->width);
+    unsigned char *pDst = (unsigned char *)dst->data + (y*dst->width + x)*bytesPerPixelDst;
+    Color colDst = GetPixelColor(pDst, dst->format);
+    Color colBlend = color;
+
+    // NOTE: Only compute alpha blending if source has alpha to blend
+    if (color.a != 255) colBlend = ColorAlphaBlend(colDst, color, WHITE);
+
+    SetPixelColor(pDst, colBlend, dst->format);
+
+/*
     switch (dst->format)
     {
         case PIXELFORMAT_UNCOMPRESSED_GRAYSCALE:
@@ -3545,6 +3556,7 @@ void ImageDrawPixel(Image *dst, int x, int y, Color color)
         } break;
         default: break;
     }
+*/
 }
 
 // Draw pixel within an image (Vector version)
@@ -4243,7 +4255,7 @@ void ImageDrawImagePro(Image *dst, Image src, Rectangle srcRec, Rectangle dstRec
     if (srcRec.y < 0) { srcRec.height += srcRec.y; srcRec.y = 0; }
     if ((srcRec.x + srcRec.width) > src.width) srcRec.width = src.width - srcRec.x;
     if ((srcRec.y + srcRec.height) > src.height) srcRec.height = src.height - srcRec.y;
-    
+
     // NOTE: Destination rectangle limits are checked independently on each rotated/unrotated draw path
 
     // Check if source rectangle needs to be resized to destination rectangle
