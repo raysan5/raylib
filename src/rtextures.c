@@ -5697,8 +5697,22 @@ Color GetPixelColor(const void *srcPtr, int format)
 
     switch (format)
     {
-        case PIXELFORMAT_UNCOMPRESSED_GRAYSCALE: color = (Color){ ((unsigned char *)srcPtr)[0], ((unsigned char *)srcPtr)[0], ((unsigned char *)srcPtr)[0], 255 }; break;
-        case PIXELFORMAT_UNCOMPRESSED_GRAY_ALPHA: color = (Color){ ((unsigned char *)srcPtr)[0], ((unsigned char *)srcPtr)[0], ((unsigned char *)srcPtr)[0], ((unsigned char *)srcPtr)[1] }; break;
+        case PIXELFORMAT_UNCOMPRESSED_GRAYSCALE:
+        {
+            color.r = ((unsigned char *)srcPtr)[0];
+            color.g = ((unsigned char *)srcPtr)[0];
+            color.b = ((unsigned char *)srcPtr)[0];
+            color.a = 255;
+
+        } break;
+        case PIXELFORMAT_UNCOMPRESSED_GRAY_ALPHA:
+        {
+            color.r = ((unsigned char *)srcPtr)[0];
+            color.g = ((unsigned char *)srcPtr)[0];
+            color.b = ((unsigned char *)srcPtr)[0];
+            color.a = ((unsigned char *)srcPtr)[1];
+
+        }; break;
         case PIXELFORMAT_UNCOMPRESSED_R5G6B5:
         {
             color.r = (unsigned char)((((unsigned short *)srcPtr)[0] >> 11)*255/31);
@@ -5723,8 +5737,22 @@ Color GetPixelColor(const void *srcPtr, int format)
             color.a = (unsigned char)((((unsigned short *)srcPtr)[0] & 0b0000000000001111)*255/15);
 
         } break;
-        case PIXELFORMAT_UNCOMPRESSED_R8G8B8A8: color = (Color){ ((unsigned char *)srcPtr)[0], ((unsigned char *)srcPtr)[1], ((unsigned char *)srcPtr)[2], ((unsigned char *)srcPtr)[3] }; break;
-        case PIXELFORMAT_UNCOMPRESSED_R8G8B8: color = (Color){ ((unsigned char *)srcPtr)[0], ((unsigned char *)srcPtr)[1], ((unsigned char *)srcPtr)[2], 255 }; break;
+        case PIXELFORMAT_UNCOMPRESSED_R8G8B8A8:
+        {
+            color.r = ((unsigned char *)srcPtr)[0];
+            color.g = ((unsigned char *)srcPtr)[1];
+            color.b = ((unsigned char *)srcPtr)[2];
+            color.a = ((unsigned char *)srcPtr)[3];
+
+        } break;
+        case PIXELFORMAT_UNCOMPRESSED_R8G8B8:
+        {
+            color.r = ((unsigned char *)srcPtr)[0];
+            color.g = ((unsigned char *)srcPtr)[1];
+            color.b = ((unsigned char *)srcPtr)[2];
+            color.a = 255;
+
+        } break;
         case PIXELFORMAT_UNCOMPRESSED_R32:
         {
             // NOTE: Pixel normalized float value is converted to [0..255]
@@ -5836,7 +5864,7 @@ void SetPixelColor(void *dstPtr, Color color, int format)
         } break;
         case PIXELFORMAT_UNCOMPRESSED_R4G4B4A4:
         {
-            // NOTE: Calculate R5G5B5A1 equivalent color
+            // NOTE: Calculate R4G4B4A4 equivalent color
             Vector4 coln = { (float)color.r/255.0f, (float)color.g/255.0f, (float)color.b/255.0f, (float)color.a/255.0f };
 
             unsigned char r = (unsigned char)(round(coln.x*15.0f));
