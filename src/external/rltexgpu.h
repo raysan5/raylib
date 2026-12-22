@@ -136,7 +136,8 @@ RLGPUTEXAPI void *rl_load_ktx_from_memory(const unsigned char *file_data, unsign
 RLGPUTEXAPI void *rl_load_pvr_from_memory(const unsigned char *file_data, unsigned int file_size, int *width, int *height, int *format, int *mips);
 RLGPUTEXAPI void *rl_load_astc_from_memory(const unsigned char *file_data, unsigned int file_size, int *width, int *height, int *format, int *mips);
 
-RLGPUTEXAPI int rl_save_ktx_to_memory(const char *fileName, void *data, int width, int height, int format, int mipmaps);  // Save image data as KTX file
+// Save image data as KTX file in memory buffer
+RLGPUTEXAPI unsigned char *rl_save_ktx_to_memory(void *image_data, int width, int height, int format, int mipmaps, int *file_size);
 
 #if defined(__cplusplus)
 }
@@ -573,8 +574,38 @@ void *rl_load_ktx_from_memory(const unsigned char *file_data, unsigned int file_
 
 // Save image data as KTX file
 // NOTE: By default KTX 1.1 spec is used, 2.0 is still on draft (01Oct2018)
-// TODO: Review KTX saving, many things changed!
 int rl_save_ktx(const char *file_name, void *data, int width, int height, int format, int mipmaps)
+{
+    int success = 0;
+    
+    int file_size = 0;
+    unsigned char *file_data = rl_save_ktx_to_memory(data, width, height, format, mipmaps, &file_size);
+    
+    FILE *file = fopen(file_name, "wb");
+
+    if (file != RLTEXGPU_NULL)
+    {
+        unsigned int count = (unsigned int)fwrite(file_data, sizeof(unsigned char), file_size, file);
+
+        if (count == 0) RLTEXGPU_LOG("FILEIO: [%s] Failed to write file", file_name);
+        else if (count != file_size) RLTEXGPU_LOG("FILEIO: [%s] File partially written", file_name);
+        else (void)0;
+
+        int result = fclose(file);
+        if (result != 0) RLTEXGPU_LOG("FILEIO: [%s] Failed to close file", file_name);
+
+        if ((result == 0) && (count == file_size)) success = 1;
+    }
+    else RLTEXGPU_LOG("FILEIO: [%s] Failed to open file", file_name);
+
+    RLTEXGPU_FREE(file_data); // Free file data buffer
+
+    // If all data has been written correctly to file, success = 1
+    return success;
+}
+
+// Save image data as KTX file in memory buffer
+unsigned char *rl_save_ktx_to_memory(void *image_data, int width, int height, int format, int mipmaps, int *file_size)
 {
     // KTX file Header (64 bytes)
     // v1.1 - https://www.khronos.org/opengles/sdk/tools/KTX/file_format_spec/
@@ -685,29 +716,8 @@ int rl_save_ktx(const char *file_name, void *data, int width, int height, int fo
         }
     }
 
-    // Save file data to file
-    int success = false;
-    FILE *file = fopen(file_name, "wb");
-
-    if (file != RLTEXGPU_NULL)
-    {
-        unsigned int count = (unsigned int)fwrite(file_data, sizeof(unsigned char), data_size, file);
-
-        if (count == 0) RLTEXGPU_LOG("FILEIO: [%s] Failed to write file", file_name);
-        else if (count != data_size) RLTEXGPU_LOG("FILEIO: [%s] File partially written", file_name);
-        else (void)0;
-
-        int result = fclose(file);
-        if (result != 0) RLTEXGPU_LOG("FILEIO: [%s] Failed to close file", file_name);
-
-        if (result == 0 && count == data_size) success = true;
-    }
-    else RLTEXGPU_LOG("FILEIO: [%s] Failed to open file", file_name);
-
-    RLTEXGPU_FREE(file_data);    // Free file data buffer
-
-    // If all data has been written correctly to file, success = 1
-    return success;
+    *file_size = data_size;
+    return file_data;
 }
 #endif
 
