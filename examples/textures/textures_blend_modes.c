@@ -4,15 +4,14 @@
 *
 *   Example complexity rating: [★☆☆☆] 1/4
 *
-*   Example originally created with raylib 3.5, last time updated with raylib 6.5
+*   Example originally created with raylib 6.5-dev
 *
-*   Example contributed by Karlo Licudine (@accidentalrebel) and reviewed by Ramon Santamaria (@raysan5)
-*   Example redesigned by Jeremy Montgomery (@Sir-Irk)
+*   Example contributed by Jeremy Montgomery (@Sir-Irk) and reviewed by Ramon Santamaria (@raysan5)
 *
 *   Example licensed under an unmodified zlib/libpng license, which is an OSI-certified,
 *   BSD-like license that allows static linking with closed source software
 *
-*   Copyright (c) 2020-2025 Karlo Licudine (@accidentalrebel)
+*   Copyright (c) 2026 Jeremy Montgomery (@Sir-Irk)
 *
 ********************************************************************************************/
 
@@ -32,17 +31,25 @@ int main(void)
     InitWindow(screenWidth, screenHeight, "raylib [textures] example - blend modes");
 
     const BlendMode modes[6] = {
-        BLEND_ALPHA, BLEND_ADDITIVE, BLEND_MULTIPLIED,
-        BLEND_ALPHA_PREMULTIPLY, BLEND_ADD_COLORS, BLEND_SUBTRACT_COLORS
+        BLEND_ALPHA, 
+        BLEND_ADDITIVE, 
+        BLEND_MULTIPLIED,
+        BLEND_ALPHA_PREMULTIPLY, 
+        BLEND_ADD_COLORS, 
+        BLEND_SUBTRACT_COLORS
     };
     const char *names[6] = {
-        "BLEND_ALPHA", "BLEND_ADDITIVE", "BLEND_MULTIPLIED",
-        "BLEND_ALPHA_PREMULTIPLY", "BLEND_ADD_COLORS", "BLEND_SUBTRACT_COLORS"
+        "BLEND_ALPHA", 
+        "BLEND_ADDITIVE", 
+        "BLEND_MULTIPLIED",
+        "BLEND_ALPHA_PREMULTIPLY", 
+        "BLEND_ADD_COLORS", 
+        "BLEND_SUBTRACT_COLORS"
     };
 
-    const Color blue = { 32, 146, 224, 255 };
-    const Color red = { 242, 55, 88, 255 };
-    const Color yellow = { 251, 177, 24, 255 };
+    Color blue = { 32, 146, 224, 255 };
+    Color red = { 242, 55, 88, 255 };
+    Color yellow = { 251, 177, 24, 255 };
     float alpha = 0.5f;
 
     SetTargetFPS(60);               // Set our game to run at 60 frames-per-second
@@ -54,8 +61,9 @@ int main(void)
         // Update
         //----------------------------------------------------------------------------------
         if (GetMouseDelta().x != 0.0f) alpha = (float)GetMouseX()/(screenWidth - 1);
+
         if (alpha < 0.0f) alpha = 0.0f;
-        if (alpha > 1.0f) alpha = 1.0f;
+        else if (alpha > 1.0f) alpha = 1.0f;
         //----------------------------------------------------------------------------------
 
         // Draw
