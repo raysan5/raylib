@@ -1051,8 +1051,8 @@ typedef struct {
     float vpHalf[2];                        // Viewport half dimensions
     int vpSize[2];                          // Viewport dimensions
 
-    int scMin[2];                           // Scissor rectangle minimum renderable point (top-left)
-    int scMax[2];                           // Scissor rectangle maximum renderable point (bottom-right)
+    int scMin[2];                           // Scissor rectangle minimum coordinates (inclusive)
+    int scMax[2];                           // Scissor rectangle maximum coordinates (exclusive)
     float scClipMin[2];                     // Scissor rectangle minimum renderable point in clip space
     float scClipMax[2];                     // Scissor rectangle maximum renderable point in clip space
 
@@ -2585,16 +2585,15 @@ static void sw_framebuffer_fill_color(sw_texture_t *colorBuffer, const float col
 
     if (RLSW.userState & SW_STATE_SCISSOR_TEST)
     {
-        int xMin = sw_clamp_int(RLSW.scMin[0], 0, colorBuffer->width - 1);
-        int xMax = sw_clamp_int(RLSW.scMax[0], 0, colorBuffer->width - 1);
-        int yMin = sw_clamp_int(RLSW.scMin[1], 0, colorBuffer->height - 1);
-        int yMax = sw_clamp_int(RLSW.scMax[1], 0, colorBuffer->height - 1);
+        int xMin = sw_clamp_int(RLSW.scMin[0], 0, colorBuffer->width);
+        int xMax = sw_clamp_int(RLSW.scMax[0], 0, colorBuffer->width);
+        int yMin = sw_clamp_int(RLSW.scMin[1], 0, colorBuffer->height);
+        int yMax = sw_clamp_int(RLSW.scMax[1], 0, colorBuffer->height);
 
-        int w = xMax - xMin;
-        for (int y = yMin; y <= yMax; y++)
+        for (int y = yMin; y < yMax; y++)
         {
             uint8_t *row = dst + (y*colorBuffer->width + xMin)*SW_FRAMEBUFFER_COLOR_SIZE;
-            for (int x = 0; x <= w; x++, row += SW_FRAMEBUFFER_COLOR_SIZE)
+            for (int x = xMin; x < xMax; x++, row += SW_FRAMEBUFFER_COLOR_SIZE)
             {
                 for (int b = 0; b < SW_FRAMEBUFFER_COLOR_SIZE; b++) row[b] = pixel[b];
             }
@@ -2624,16 +2623,15 @@ static void sw_framebuffer_fill_depth(sw_texture_t *depthBuffer, float depth)
 
     if (RLSW.userState & SW_STATE_SCISSOR_TEST)
     {
-        int xMin = sw_clamp_int(RLSW.scMin[0], 0, depthBuffer->width - 1);
-        int xMax = sw_clamp_int(RLSW.scMax[0], 0, depthBuffer->width - 1);
-        int yMin = sw_clamp_int(RLSW.scMin[1], 0, depthBuffer->height - 1);
-        int yMax = sw_clamp_int(RLSW.scMax[1], 0, depthBuffer->height - 1);
+        int xMin = sw_clamp_int(RLSW.scMin[0], 0, depthBuffer->width);
+        int xMax = sw_clamp_int(RLSW.scMax[0], 0, depthBuffer->width);
+        int yMin = sw_clamp_int(RLSW.scMin[1], 0, depthBuffer->height);
+        int yMax = sw_clamp_int(RLSW.scMax[1], 0, depthBuffer->height);
 
-        int w = xMax - xMin;
-        for (int y = yMin; y <= yMax; y++)
+        for (int y = yMin; y < yMax; y++)
         {
             uint8_t *row = dst + (y*depthBuffer->width + xMin)*SW_FRAMEBUFFER_DEPTH_SIZE;
-            for (int x = 0; x <= w; x++, row += SW_FRAMEBUFFER_DEPTH_SIZE)
+            for (int x = xMin; x < xMax; x++, row += SW_FRAMEBUFFER_DEPTH_SIZE)
             {
                 for (int b = 0; b < SW_FRAMEBUFFER_DEPTH_SIZE; b++) row[b] = pixel[b];
             }
