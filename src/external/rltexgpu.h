@@ -53,7 +53,7 @@
 *
 *   VERSIONS HISTORY:
 *       1.2 (18-Mar-2026) Renamed library to `rltexgpu`
-*                         Improved usage as standalone linrary
+*                         Improved usage as standalone library
 *                         Decouple logging and memory allocation from raylib
 *
 *       1.1 (15-Jul-2025) Several minor fixes related to specific image formats; some work has been done
@@ -136,7 +136,8 @@ RLGPUTEXAPI void *rl_load_ktx_from_memory(const unsigned char *file_data, unsign
 RLGPUTEXAPI void *rl_load_pvr_from_memory(const unsigned char *file_data, unsigned int file_size, int *width, int *height, int *format, int *mips);
 RLGPUTEXAPI void *rl_load_astc_from_memory(const unsigned char *file_data, unsigned int file_size, int *width, int *height, int *format, int *mips);
 
-// Save image data as KTX file in memory buffer
+// Save image data as KTX file or memory buffer
+RLGPUTEXAPI int rl_save_ktx(const char *file_name, void *data, int width, int height, int format, int mipmaps);
 RLGPUTEXAPI unsigned char *rl_save_ktx_to_memory(void *image_data, int width, int height, int format, int mipmaps, int *file_size);
 
 #if defined(__cplusplus)
@@ -169,8 +170,8 @@ RLGPUTEXAPI unsigned char *rl_save_ktx_to_memory(void *image_data, int width, in
     #endif
 #endif
 #if !defined(RLTEXGPU_MALLOC)
-    #define RLTEXGPU_MALLOC(sz)        malloc(sz)
-    #define RLTEXGPU_FREE(ptr)         free(ptr)
+    #define RLTEXGPU_MALLOC(sz)     malloc(sz)
+    #define RLTEXGPU_FREE(ptr)      free(ptr)
 #endif
 
 #if !defined(RLTEXGPU_NULL)
