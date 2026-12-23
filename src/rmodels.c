@@ -5990,11 +5990,14 @@ static Model LoadGLTF(const char *fileName)
                                 // Load 4 components of float data type into mesh.tangents
                                 LOAD_ATTRIBUTE(attribute, 4, float, model.meshes[meshIndex].tangents)
 
-                                // Transform the tangents
+                                // Tangents are directions, ignore node translation
+                                Matrix worldMatrixTangents = worldMatrix;
+                                worldMatrixTangents.m12 = worldMatrixTangents.m13 = worldMatrixTangents.m14 = 0.0f;
+
                                 float *tangents = model.meshes[meshIndex].tangents;
                                 for (unsigned int k = 0; k < attribute->count; k++)
                                 {
-                                    Vector3 tt = Vector3Transform((Vector3){ tangents[4*k], tangents[4*k+1], tangents[4*k+2] }, worldMatrix);
+                                    Vector3 tt = Vector3Transform((Vector3){ tangents[4*k], tangents[4*k+1], tangents[4*k+2] }, worldMatrixTangents);
                                     tangents[4*k] = tt.x;
                                     tangents[4*k+1] = tt.y;
                                     tangents[4*k+2] = tt.z;
