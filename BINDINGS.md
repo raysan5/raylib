@@ -27,6 +27,7 @@ This is a set of recommendations and guidelines for binding authors, meant to he
 | [raylib-asm](https://github.com/gAndy50/ASMRay)                                          | **6.0**          | [Assembly (x86)](https://en.wikipedia.org/wiki/X86_assembly_language)   | Zlib                 |
 | [raylib-nasm](https://github.com/CodingGreenAvocado/Raylib-NASM) | **6.2** | [Assembly (64-bit NASM)](https://www.nasm.us/doc/nasm13.html) | MIT
 | [raylib-beef](https://github.com/Starpelly/raylib-beef)                                  | **auto**         | [Beef](https://www.beeflang.org)                                        | MIT                  |
+| [raylib-blood-bindings](https://github.com/spinualexandru/raylib-blood-bindings)         | **6.5-dev**      | [Blood](https://blood-lang.org/)                                        | Zlib                 |
 | [raybit](https://github.com/Alex-Velez/raybit)                                           | 5.0              | [Brainfuck](https://en.wikipedia.org/wiki/Brainfuck)                    | MIT                  |
 | [raylib-c3](https://github.com/c3lang/vendor/tree/main/libraries/raylib6.c3l)            | **6.0**          | [C3](https://c3-lang.org)                                               | MIT                  |
 | [raylib.c3l](https://github.com/NexushasTaken/raylib.c3l)                                | **6.2**          | [C3](https://c3-lang.org)                                               | MIT                  |
