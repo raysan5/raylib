@@ -4,11 +4,10 @@
 *
 *   Example complexity rating: [★☆☆☆] 1/4
 *
-*   NOTE: Images are loaded in CPU memory (RAM); textures are loaded in GPU memory (VRAM)
-*
-*   Example originally created with raylib 3.5, last time updated with raylib 3.5
+*   Example originally created with raylib 3.5, last time updated with raylib 6.5
 *
 *   Example contributed by Karlo Licudine (@accidentalrebel) and reviewed by Ramon Santamaria (@raysan5)
+*   Example redesigned by Jeremy Montgomery (@Sir-Irk)
 *
 *   Example licensed under an unmodified zlib/libpng license, which is an OSI-certified,
 *   BSD-like license that allows static linking with closed source software
@@ -29,21 +28,22 @@ int main(void)
     const int screenWidth = 800;
     const int screenHeight = 450;
 
+    SetConfigFlags(FLAG_MSAA_4X_HINT);
     InitWindow(screenWidth, screenHeight, "raylib [textures] example - blend modes");
 
-    // NOTE: Textures MUST be loaded after Window initialization (OpenGL context is required)
-    Image imBackground = LoadImage("resources/cyberpunk_street_background.png"); // Loaded in CPU memory (RAM)
-    Texture2D texBackground = LoadTextureFromImage(imBackground); // Image converted to texture, GPU memory (VRAM)
+    const BlendMode modes[6] = {
+        BLEND_ALPHA, BLEND_ADDITIVE, BLEND_MULTIPLIED,
+        BLEND_ALPHA_PREMULTIPLY, BLEND_ADD_COLORS, BLEND_SUBTRACT_COLORS
+    };
+    const char *names[6] = {
+        "BLEND_ALPHA", "BLEND_ADDITIVE", "BLEND_MULTIPLIED",
+        "BLEND_ALPHA_PREMULTIPLY", "BLEND_ADD_COLORS", "BLEND_SUBTRACT_COLORS"
+    };
 
-    Image imForeground = LoadImage("resources/cyberpunk_street_foreground.png"); // Loaded in CPU memory (RAM)
-    Texture2D texForeground = LoadTextureFromImage(imForeground); // Image converted to texture, GPU memory (VRAM)
-
-    // Once image has been converted to texture and uploaded to VRAM, it can be unloaded from RAM
-    UnloadImage(imBackground);
-    UnloadImage(imForeground);
-
-    const int blendCountMax = 4;
-    BlendMode blendMode = 0;
+    const Color blue = { 32, 146, 224, 255 };
+    const Color red = { 242, 55, 88, 255 };
+    const Color yellow = { 251, 177, 24, 255 };
+    float alpha = 0.5f;
 
     SetTargetFPS(60);               // Set our game to run at 60 frames-per-second
     //---------------------------------------------------------------------------------------
@@ -53,49 +53,52 @@ int main(void)
     {
         // Update
         //----------------------------------------------------------------------------------
-        if (IsKeyPressed(KEY_SPACE))
-        {
-            if (blendMode >= (blendCountMax - 1)) blendMode = 0;
-            else blendMode++;
-        }
+        if (GetMouseDelta().x != 0.0f) alpha = (float)GetMouseX()/(screenWidth - 1);
+        if (alpha < 0.0f) alpha = 0.0f;
+        if (alpha > 1.0f) alpha = 1.0f;
         //----------------------------------------------------------------------------------
 
         // Draw
         //----------------------------------------------------------------------------------
         BeginDrawing();
 
-            ClearBackground(RAYWHITE);
+            ClearBackground((Color){ 55, 60, 76, 255 });
 
-            DrawTexture(texBackground, screenWidth/2 - texBackground.width/2, screenHeight/2 - texBackground.height/2, WHITE);
-
-            // Apply the blend mode and then draw the foreground texture
-            BeginBlendMode(blendMode);
-                DrawTexture(texForeground, screenWidth/2 - texForeground.width/2, screenHeight/2 - texForeground.height/2, WHITE);
-            EndBlendMode();
-
-            // Draw the texts
-            DrawText("Press SPACE to change blend modes.", 310, 350, 10, GRAY);
-
-            switch (blendMode)
+            for (int i = 0; i < 6; i++)
             {
-                case BLEND_ALPHA: DrawText("Current: BLEND_ALPHA", (screenWidth/2) - 60, 370, 10, GRAY); break;
-                case BLEND_ADDITIVE: DrawText("Current: BLEND_ADDITIVE", (screenWidth/2) - 60, 370, 10, GRAY); break;
-                case BLEND_MULTIPLIED: DrawText("Current: BLEND_MULTIPLIED", (screenWidth/2) - 60, 370, 10, GRAY); break;
-                case BLEND_ADD_COLORS: DrawText("Current: BLEND_ADD_COLORS", (screenWidth/2) - 60, 370, 10, GRAY); break;
-                default: break;
+                int x = (2*(i%3) + 1)*screenWidth/6;
+                int y = (i/3)*205 + 90;
+
+                Color left = Fade(red, alpha);
+                Color right = Fade(yellow, alpha);
+
+                // Premultiplied alpha scales RGB by alpha as well
+                if (modes[i] == BLEND_ALPHA_PREMULTIPLY)
+                {
+                    left = ColorLerp(BLANK, red, alpha);
+                    right = ColorLerp(BLANK, yellow, alpha);
+                }
+
+                // Draw the same destination first, then blend the lower circles in order
+                DrawCircle(x, y - 26, 56, blue);
+
+                BeginBlendMode(modes[i]);
+                    DrawCircle(x - 30, y + 26, 56, left);
+                    DrawCircle(x + 30, y + 26, 56, right);
+                EndBlendMode();
+
+                DrawText(names[i], x - MeasureText(names[i], 10)/2, y + 90, 10, RAYWHITE);
             }
 
-            DrawText("(c) Cyberpunk Street Environment by Luis Zuno (@ansimuz)", screenWidth - 330, screenHeight - 20, 10, GRAY);
+            DrawText("Move mouse horizontally to adjust alpha of lower circles", 20, 425, 10, LIGHTGRAY);
+            DrawText(TextFormat("Alpha: %.2f", alpha), 710, 425, 10, RAYWHITE);
 
         EndDrawing();
         //----------------------------------------------------------------------------------
-    }
+    }::
 
     // De-Initialization
     //--------------------------------------------------------------------------------------
-    UnloadTexture(texForeground); // Unload foreground texture
-    UnloadTexture(texBackground); // Unload background texture
-
     CloseWindow();            // Close window and OpenGL context
     //--------------------------------------------------------------------------------------
 

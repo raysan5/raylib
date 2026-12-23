@@ -48,19 +48,6 @@
         },
     },
     .{
-        "textures_blend_modes",
-        .{
-            .{
-                .src_path = "examples/textures/resources/cyberpunk_street_background.png",
-                .virtual_path = "resources/cyberpunk_street_background.png",
-            },
-            .{
-                .src_path = "examples/textures/resources/cyberpunk_street_foreground.png",
-                .virtual_path = "resources/cyberpunk_street_foreground.png",
-            },
-        },
-    },
-    .{
         "textures_bunnymark",
         .{
             .{
