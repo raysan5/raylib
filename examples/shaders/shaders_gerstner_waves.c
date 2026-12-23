@@ -7,24 +7,22 @@
 *   Update a plane's positions and normals on the CPU. Press SPACE to compare
 *   Gerstner waves with the same waves moving only up and down.
 *
-*   NOTE: This example requires OpenGL 3.3 or ES 2.0 for shader support.
+*   NOTE: This example requires shader support (OpenGL 2.1, 3.3 or ES 2.0).
+*
+*   Example originally created with raylib 6.5-dev, last time updated with raylib 6.5-dev
+*
+*   Example contributed by Jeremy Montgomery (@Sir-Irk)
 *
 *   Example licensed under an unmodified zlib/libpng license, which is an OSI-certified,
 *   BSD-like license that allows static linking with closed source software
 *
-*   Copyright (c) 2026 Jeremy Montgomery (@Sir_Irk) and Ramon Santamaria (@raysan5)
+*   Copyright (c) 2026 Jeremy Montgomery (@Sir-Irk) and Ramon Santamaria (@raysan5)
 *
 ********************************************************************************************/
 
 #include "raylib.h"
 #include "raymath.h"
 #include "rlgl.h"       // Default mesh buffer indices
-
-#if defined(PLATFORM_DESKTOP)
-    #define GLSL_VERSION 330
-#else
-    #define GLSL_VERSION 100
-#endif
 
 #define PLANE_WIDTH   44.0f
 #define PLANE_LENGTH  32.0f
@@ -59,8 +57,12 @@ int main(void)
     camera.fovy = 45.0f;
     camera.projection = CAMERA_PERSPECTIVE;
 
-    Shader shader = LoadShader(TextFormat("resources/shaders/glsl%i/lighting.vs", GLSL_VERSION),
-                               TextFormat("resources/shaders/glsl%i/gerstner.fs", GLSL_VERSION));
+    int glslVersion = 330;
+    if (rlGetVersion() == RL_OPENGL_21) glslVersion = 120;
+    if ((rlGetVersion() == RL_OPENGL_ES_20) || (rlGetVersion() == RL_OPENGL_ES_30)) glslVersion = 100;
+
+    Shader shader = LoadShader(TextFormat("resources/shaders/glsl%i/lighting.vs", glslVersion),
+                               TextFormat("resources/shaders/glsl%i/gerstner.fs", glslVersion));
     SetShaderValue(shader, GetShaderLocation(shader, "viewPos"), &camera.position, SHADER_UNIFORM_VEC3);
 
     Model water = LoadModelFromMesh(GenMeshPlane(PLANE_WIDTH, PLANE_LENGTH, 256, 192));
