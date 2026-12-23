@@ -736,6 +736,7 @@ SHADERS = \
     shaders/shaders_eratosthenes_sieve \
     shaders/shaders_fog_rendering \
     shaders/shaders_game_of_life \
+    shaders/shaders_gerstner_waves \
     shaders/shaders_hot_reloading \
     shaders/shaders_hybrid_rendering \
     shaders/shaders_julia_set \
