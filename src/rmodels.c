@@ -6516,6 +6516,9 @@ static bool GetPoseAtTimeGLTF(cgltf_interpolation_type interpolationType, cgltf_
 
         if (!cgltf_accessor_read_float(input, keyframe, &tstart, 1)) return false;
         if (!cgltf_accessor_read_float(input, keyframe + 1, &tend, 1)) return false;
+
+        // STEP reads a single key, so select the last one at or past its timestamp
+        if ((interpolationType == cgltf_interpolation_type_step) && (time >= tend)) keyframe++;
     }
 
     // Constant animation, no need to interpolate
