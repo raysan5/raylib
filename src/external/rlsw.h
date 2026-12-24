@@ -5900,8 +5900,49 @@ static void SW_RASTER_QUAD(const sw_vertex_t *a, const sw_vertex_t *b,
 #ifdef SW_RASTER_LINE_STATES
 
 #define SW_RASTER_LINE_FLAGS SW_FLAGS(SW_RASTER_LINE_STATES)
+#define SW_RASTER_LINE_PIXEL SW_CONCATX(sw_raster_line_pixel_, SW_NAME(SW_RASTER_LINE_STATES))
 #define SW_RASTER_LINE_THIN  SW_CONCATX(sw_raster_line_thin_, SW_NAME(SW_RASTER_LINE_STATES))
 #define SW_RASTER_LINE       SW_CONCATX(sw_raster_line_, SW_NAME(SW_RASTER_LINE_STATES))
+
+static SW_INLINE void SW_RASTER_LINE_PIXEL(int x, int y, float z, const float color[4], bool scissorEnabled)
+{
+    // Rounding can move a clipped line outside the scissor
+    if (scissorEnabled)
+    {
+        if ((x < RLSW.scMin[0]) || (x >= RLSW.scMax[0])) return;
+        if ((y < RLSW.scMin[1]) || (y >= RLSW.scMax[1])) return;
+    }
+
+    int offset = y*RLSW.colorBuffer->width + x;
+
+    #if (SW_RASTER_LINE_FLAGS) & SW_STATE_DEPTH_TEST
+    {
+        // TODO: Implement different depth funcs?
+        float depth = SW_FRAMEBUFFER_DEPTH_GET(RLSW.depthBuffer->pixels, offset);
+        if (!(z <= depth)) return;
+
+        // TODO: Implement depth mask
+        SW_FRAMEBUFFER_DEPTH_SET(RLSW.depthBuffer->pixels, z, offset);
+    }
+    #else
+        (void)z;
+    #endif
+
+    uint8_t *cPixels = RLSW.colorBuffer->pixels;
+
+    #if (SW_RASTER_LINE_FLAGS) & SW_STATE_BLEND
+    {
+        float dstColor[4] = { 0 };
+        SW_FRAMEBUFFER_COLOR_GET(dstColor, cPixels, offset);
+        RLSW.blendFunc(dstColor, color);
+        SW_FRAMEBUFFER_COLOR_SET(cPixels, dstColor, offset);
+    }
+    #else
+    {
+        SW_FRAMEBUFFER_COLOR_SET(cPixels, color, offset);
+    }
+    #endif
+}
 
 // Renders a single-pixel-wide line; internal building block for SW_RASTER_LINE
 static void SW_RASTER_LINE_THIN(const sw_vertex_t *v0, const sw_vertex_t *v1)
@@ -5916,7 +5957,8 @@ static void SW_RASTER_LINE_THIN(const sw_vertex_t *v0, const sw_vertex_t *v1)
     float dy = y1 - y0;
 
     // Compute dominant axis and subpixel offset
-    float steps, substep;
+    float steps = 0.0f;
+    float substep = 0.0f;
     if (fabsf(dx) > fabsf(dy))
     {
         steps = fabsf(dx);
@@ -5935,11 +5977,7 @@ static void SW_RASTER_LINE_THIN(const sw_vertex_t *v0, const sw_vertex_t *v1)
     float xInc = dx*stepRcp;
     float yInc = dy*stepRcp;
     int numPixels = (int)(steps - substep) + 1;
-    const int fbWidth = RLSW.colorBuffer->width;
-    uint8_t *cPixels = RLSW.colorBuffer->pixels;
-#if (SW_RASTER_LINE_FLAGS) & SW_STATE_DEPTH_TEST
-    uint8_t *dPixels = RLSW.depthBuffer->pixels;
-#endif
+    const bool scissorEnabled = (RLSW.userState & SW_STATE_SCISSOR_TEST) != 0;
 
     // Initializing the interpolation starting values
     float x = x0 + xInc*substep;
@@ -5947,54 +5985,23 @@ static void SW_RASTER_LINE_THIN(const sw_vertex_t *v0, const sw_vertex_t *v1)
 #if (SW_RASTER_LINE_FLAGS) & SW_STATE_DEPTH_TEST
     float zInc = (v1->position[2] - v0->position[2])*stepRcp;
     float z = v0->position[2] + zInc*substep;
+#else
+    const float z = 0.0f;
 #endif
 #if (SW_RASTER_LINE_FLAGS) & SW_STATE_COLOR_INTERP
-    float cInc[4], color[4];
+    float cInc[4] = { 0 };
+    float color[4] = { 0 };
     SW_VEC_OP(cInc[i] = (v1->color[i] - v0->color[i])*stepRcp, i, 4);
     SW_VEC_OP(color[i] = v0->color[i] + cInc[i]*substep, i, 4);
 #else
-    // Flat: constant across the whole line, computed once for the whole loop
-    const float *srcColor = v0->color;
+    const float *color = v0->color;
 #endif
 
     for (int i = 0; i < numPixels; i++)
     {
-        int px = x;
-        int py = y;
+        SW_RASTER_LINE_PIXEL((int)x, (int)y, z, color, scissorEnabled);
 
-        int baseOffset = py*fbWidth + px;
-        uint8_t *cPtr = cPixels + baseOffset*SW_FRAMEBUFFER_COLOR_SIZE;
-    #if (SW_RASTER_LINE_FLAGS) & SW_STATE_DEPTH_TEST
-        uint8_t *dPtr = dPixels + baseOffset*SW_FRAMEBUFFER_DEPTH_SIZE;
-    #endif
-
-    #if (SW_RASTER_LINE_FLAGS) & SW_STATE_DEPTH_TEST
-        // TODO: Implement different depth funcs?
-        float depth = SW_FRAMEBUFFER_DEPTH_GET(dPtr, 0);
-        if (z <= depth)
-        {
-            // TODO: Implement depth mask
-            SW_FRAMEBUFFER_DEPTH_SET(dPtr, z, 0);
-    #endif
-
-        #if (SW_RASTER_LINE_FLAGS) & SW_STATE_COLOR_INTERP
-            const float *srcColor = color;
-        #endif
-
-        #if (SW_RASTER_LINE_FLAGS) & SW_STATE_BLEND
-            float dstColor[4];
-            SW_FRAMEBUFFER_COLOR_GET(dstColor, cPtr, 0);
-            RLSW.blendFunc(dstColor, srcColor);
-            SW_FRAMEBUFFER_COLOR_SET(cPtr, dstColor, 0);
-        #else
-            SW_FRAMEBUFFER_COLOR_SET(cPtr, srcColor, 0);
-        #endif
-
-    #if (SW_RASTER_LINE_FLAGS) & SW_STATE_DEPTH_TEST
-        }
-    #endif
-
-        // Advance unconditionally: depth test only guards the write above
+        // Advance interpolation even when the scissor or depth test rejects the pixel
         x += xInc;
         y += yInc;
     #if (SW_RASTER_LINE_FLAGS) & SW_STATE_DEPTH_TEST
