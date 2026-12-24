@@ -1978,7 +1978,7 @@ void ImageToPOT(Image *image, Color fill)
 }
 
 // Crop image depending on alpha value
-// NOTE: Threshold is defined as a percentage: 0.0f -> 1.0f
+// NOTE: Threshold is defined as a percentage: 0.0f to 1.0f
 void ImageAlphaCrop(Image *image, float threshold)
 {
     // Security check to avoid program crash
@@ -3218,7 +3218,7 @@ void UnloadImagePalette(Color *colors)
 }
 
 // Get image alpha border rectangle
-// NOTE: Threshold is defined as a percentage: 0.0f -> 1.0f
+// NOTE: Threshold is defined as a percentage: 0.0f to 1.0f
 Rectangle GetImageAlphaBorder(Image image, float threshold)
 {
     Rectangle crop = { 0 };

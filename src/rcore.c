@@ -3834,7 +3834,7 @@ void StopAutomationEventRecording(void)
 void PlayAutomationEvent(AutomationEvent event)
 {
 #if SUPPORT_AUTOMATION_EVENTS
-    // WARNING: When should event be played? After/before/replace PollInputEvents()? -> Up to the user!
+    // WARNING: When should event be played? After/before/replace PollInputEvents()?
 
     if (!automationEventRecording)
     {
@@ -3883,7 +3883,7 @@ void PlayAutomationEvent(AutomationEvent event)
                 CORE.Input.Gamepad.axisState[event.params[0]][event.params[1]] = ((float)event.params[2]/32768.0f);
             } break;
     #if SUPPORT_GESTURES_SYSTEM
-            case INPUT_GESTURE: GESTURES.current = event.params[0]; break;     // param[0]: gesture (enum Gesture) -> rgestures.h: GESTURES.current
+            case INPUT_GESTURE: GESTURES.current = event.params[0]; break;     // param[0]: gesture (enum Gesture), rgestures.h: GESTURES.current
     #endif
             // Window event
             case WINDOW_CLOSE: CORE.Window.shouldClose = true; break;

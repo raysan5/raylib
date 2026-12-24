@@ -2230,7 +2230,7 @@ void PollInputEvents(void)
                     SHORT sThumbRX = state.Gamepad.sThumbRX;
                     SHORT sThumbRY = state.Gamepad.sThumbRY;
 
-                    // Convert thumbsticks from SHORT (-32768 -> 32767) to float
+                    // Convert thumbsticks from SHORT (-32768..32767) to float
                     CORE.Input.Gamepad.axisState[i][GAMEPAD_AXIS_LEFT_X] = (sThumbLX < 0)? (float)sThumbLX/32768.0f : (float)sThumbLX/32767.0f;
                     CORE.Input.Gamepad.axisState[i][GAMEPAD_AXIS_LEFT_Y] = (sThumbLY < 0)? (float)-sThumbLY/32768.0f : (float)-sThumbLY/32767.0f;
                     CORE.Input.Gamepad.axisState[i][GAMEPAD_AXIS_RIGHT_X] = (sThumbRX < 0)? (float)sThumbRX/32768.0f : (float)sThumbRX/32767.0f;
@@ -3370,10 +3370,12 @@ static void UpdateWindowsKeyNames(void)
 // NOTE: Key must be checked against printable ranges before calling
 static int KeySlot(int key)
 {
-    if (key <= KEY_GRAVE) return key - KEY_APOSTROPHE;  // 39-96   -> 0-57
-    if (key <= KEY_KP_ADD) return 58 + key - KEY_KP_0;  // 320-334 -> 58-72
+    int mappedKey = 73; // KEY_KP_EQUAL
+    
+    if (key <= KEY_GRAVE) mappedKey = (key - KEY_APOSTROPHE); // Maps keys [39-96] to [0-57]
+    else if (key <= KEY_KP_ADD) mappedKey = (58 + key - KEY_KP_0); // Maps keys [320-334] to [58-72]
 
-    return 73; // KEY_KP_EQUAL
+    return mappedKey; 
 }
 
 // Handle window resizing event

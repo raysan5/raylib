@@ -284,7 +284,7 @@ static fpos_t android_seek(void *cookie, fpos_t offset, int whence);
 static int android_close(void *cookie);
 
 // WARNING: fopen() calls are intercepted via linker flag -Wl,--wrap=fopen: the linker renames
-// the original fopen -> __real_fopen and redirects all call sites to __wrap_fopen
+// the original fopen() maps to __real_fopen() and redirects all call sites to __wrap_fopen()
 // The flag MUST be applied at every final link step that needs wrapping;
 // it has no effect when only building a static archive (.a)
 //
@@ -969,7 +969,7 @@ int InitPlatform(void)
     //----------------------------------------------------------------------------
 
     // Initialize App command system
-    // NOTE: On APP_CMD_INIT_WINDOW -> InitGraphicsDevice(), InitTimer(), LoadFontDefault()...
+    // NOTE: On APP_CMD_INIT_WINDOW: InitGraphicsDevice(), InitTimer(), LoadFontDefault()...
     //----------------------------------------------------------------------------
     platform.app->onAppCmd = AndroidCommandCallback;
     //----------------------------------------------------------------------------
@@ -1123,9 +1123,9 @@ static int InitGraphicsDevice(void)
 
     // At this point render size vs screen size needs to be managed
     // NOTE: This function use and modify global module variables:
-    //  -> CORE.Window.screen.width/CORE.Window.screen.height
-    //  -> CORE.Window.render.width/CORE.Window.render.height
-    //  -> CORE.Window.screenScale
+    //  - CORE.Window.screen.width/CORE.Window.screen.height
+    //  - CORE.Window.render.width/CORE.Window.render.height
+    //  - CORE.Window.screenScale
     SetupFramebuffer(CORE.Window.display.width, CORE.Window.display.height);
 
     ANativeWindow_setBuffersGeometry(platform.app->window, CORE.Window.render.width, CORE.Window.render.height, displayFormat);

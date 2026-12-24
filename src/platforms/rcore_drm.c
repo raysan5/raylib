@@ -1577,9 +1577,9 @@ int InitPlatform(void)
 
     // At this point, manage render size vs screen size
     // NOTE: This function use and modify global module variables:
-    //  -> CORE.Window.screen.width/CORE.Window.screen.height
-    //  -> CORE.Window.render.width/CORE.Window.render.height
-    //  -> CORE.Window.screenScale
+    //  - CORE.Window.screen.width/CORE.Window.screen.height
+    //  - CORE.Window.render.width/CORE.Window.render.height
+    //  - CORE.Window.screenScale
     SetupFramebuffer(CORE.Window.display.width, CORE.Window.display.height);
 
     // There must be at least one frame displayed before the buffers are swapped
@@ -1609,9 +1609,9 @@ int InitPlatform(void)
 #else
     // At this point, manage render size vs screen size
     // NOTE: This function use and modify global module variables:
-    //  -> CORE.Window.screen.width/CORE.Window.screen.height
-    //  -> CORE.Window.render.width/CORE.Window.render.height
-    //  -> CORE.Window.screenScale
+    //  - CORE.Window.screen.width/CORE.Window.screen.height
+    //  - CORE.Window.render.width/CORE.Window.render.height
+    //  - CORE.Window.screenScale
     SetupFramebuffer(CORE.Window.display.width, CORE.Window.display.height);
 
     // Setup window ready state for software rendering
