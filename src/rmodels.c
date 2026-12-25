@@ -5762,6 +5762,22 @@ static Model LoadGLTF(const char *fileName)
         //
         // WARNING: The code below disregards the scenes defined in the file, all nodes are used
         //----------------------------------------------------------------------------------------------------
+
+        // Get first node using the skin, all the skinned meshes use its transform
+        // NOTE: Inverse bind matrices expect vertices with no node transform applied,
+        // so the same transform is also applied to the bind pose, to cancel it on animation
+        cgltf_node *skinnedNode = NULL;
+        Matrix skinnedMatrix = MatrixIdentity();
+
+        if ((data->skins_count > 0) && (data->skins[0].inverse_bind_matrices != NULL) &&
+            (data->skins[0].inverse_bind_matrices->count >= data->skins[0].joints_count))
+        {
+            for (unsigned int i = 0; (i < data->nodes_count) && (skinnedNode == NULL); i++)
+            {
+                if ((data->nodes[i].mesh != NULL) && (data->nodes[i].skin == &data->skins[0])) skinnedNode = &data->nodes[i];
+            }
+        }
+
         int meshIndex = 0;
         for (unsigned int i = 0; i < data->nodes_count; i++)
         {
@@ -5770,8 +5786,10 @@ static Model LoadGLTF(const char *fileName)
             cgltf_mesh *mesh = node->mesh;
             if (!mesh) continue;
 
+            bool isSkinned = ((skinnedNode != NULL) && (node->skin == skinnedNode->skin));
+
             cgltf_float worldTransform[16];
-            cgltf_node_transform_world(node, worldTransform);
+            cgltf_node_transform_world(isSkinned? skinnedNode : node, worldTransform);
 
             Matrix worldMatrix = {
                 worldTransform[0], worldTransform[4], worldTransform[8], worldTransform[12],
@@ -5779,6 +5797,8 @@ static Model LoadGLTF(const char *fileName)
                 worldTransform[2], worldTransform[6], worldTransform[10], worldTransform[14],
                 worldTransform[3], worldTransform[7], worldTransform[11], worldTransform[15]
             };
+
+            if (isSkinned) skinnedMatrix = worldMatrix;
 
             Matrix worldMatrixNormals = MatrixTranspose(MatrixInvert(worldMatrix));
 
@@ -6272,7 +6292,7 @@ static Model LoadGLTF(const char *fileName)
                         inverseBindTransform[2], inverseBindTransform[6], inverseBindTransform[10], inverseBindTransform[14],
                         inverseBindTransform[3], inverseBindTransform[7], inverseBindTransform[11], inverseBindTransform[15]
                     };
-                    bindMatrix = MatrixInvert(inverseBindMatrix);
+                    bindMatrix = MatrixMultiply(MatrixInvert(inverseBindMatrix), skinnedMatrix);
                 }
                 else
                 {
