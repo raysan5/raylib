@@ -2157,6 +2157,7 @@ void PollInputEvents(void)
 
     if ((platform.previousRenderWidth != CORE.Window.render.width) || (platform.previousRenderHeight != CORE.Window.render.height))
     {
+        CORE.Window.resizedLastFrame = true;
         SetupViewport(CORE.Window.render.width, CORE.Window.render.height);
 #if defined(GRAPHICS_API_OPENGL_SOFTWARE)
         if (rlGetVersion() == RL_OPENGL_SOFTWARE)
@@ -2606,6 +2607,8 @@ int InitPlatform(void)
     // Update flags (in case of deferred state change required)
     UpdateFlags(platform.hwnd, platform.desiredFlags, platform.appScreenWidth, platform.appScreenHeight);
 
+    platform.previousRenderWidth = CORE.Window.render.width;
+    platform.previousRenderHeight = CORE.Window.render.height;
     CORE.Window.resizedLastFrame = false;
     TRACELOG(LOG_INFO, "DISPLAY: Device initialized successfully %s",
         FLAG_IS_SET(CORE.Window.flags, FLAG_WINDOW_HIGHDPI)? "(HighDPI)" : "");

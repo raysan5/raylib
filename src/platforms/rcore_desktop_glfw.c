@@ -112,6 +112,8 @@
 //----------------------------------------------------------------------------------
 typedef struct {
     GLFWwindow *handle;                 // GLFW window handle (graphic device)
+    unsigned int previousRenderWidth;   // Previous framebuffer width
+    unsigned int previousRenderHeight;  // Previous framebuffer height
 #if defined(__linux__) && defined(_GLFW_X11)
     // Local storage for the window handle returned by glfwGetX11Window
     // This is needed as X11 handles are integers and may not fit inside a pointer depending on platform
@@ -1473,6 +1475,13 @@ void PollInputEvents(void)
     }
     else glfwPollEvents(); // Poll input events: keyboard/mouse/window events (callbacks)
 
+    if ((platform.previousRenderWidth != CORE.Window.render.width) || (platform.previousRenderHeight != CORE.Window.render.height))
+    {
+        CORE.Window.resizedLastFrame = true;
+        platform.previousRenderWidth = CORE.Window.render.width;
+        platform.previousRenderHeight = CORE.Window.render.height;
+    }
+
     CORE.Window.shouldClose = glfwWindowShouldClose(platform.handle);
 
     // Reset close status for next frame
@@ -1952,6 +1961,9 @@ int InitPlatform(void)
         default: break;
     }
 #endif
+
+    platform.previousRenderWidth = CORE.Window.render.width;
+    platform.previousRenderHeight = CORE.Window.render.height;
 
     TRACELOG(LOG_INFO, "PLATFORM: DESKTOP (GLFW - %s): Initialized successfully", glfwPlatform);
 

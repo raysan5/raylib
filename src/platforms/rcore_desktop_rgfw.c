@@ -187,6 +187,8 @@ typedef struct {
     RGFW_window *window;                // Native display device (physical screen connection)
     RGFW_monitor *monitor;
     mg_gamepads minigamepad;
+    unsigned int previousRenderWidth;   // Previous framebuffer width
+    unsigned int previousRenderHeight;  // Previous framebuffer height
 
 #if defined(GRAPHICS_API_OPENGL_SOFTWARE)
     RGFW_surface *surface;
@@ -1621,6 +1623,13 @@ void PollInputEvents(void)
     RGFW_pollEvents();
     //-----------------------------------------------------------------------------
 
+    if ((platform.previousRenderWidth != CORE.Window.render.width) || (platform.previousRenderHeight != CORE.Window.render.height))
+    {
+        CORE.Window.resizedLastFrame = true;
+        platform.previousRenderWidth = CORE.Window.render.width;
+        platform.previousRenderHeight = CORE.Window.render.height;
+    }
+
     mg_event gamepad_event = { 0 };
     while (mg_gamepads_check_event(&platform.minigamepad, &gamepad_event))
     {
@@ -2006,6 +2015,9 @@ int InitPlatform(void)
         TRACELOG(LOG_INFO, "PLATFORM: DESKTOP (RGFW - MacOS): Initialized successfully");
     }
 #endif
+
+    platform.previousRenderWidth = CORE.Window.render.width;
+    platform.previousRenderHeight = CORE.Window.render.height;
 
     mg_gamepads_init(&platform.minigamepad);
 
