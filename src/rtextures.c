@@ -746,7 +746,7 @@ bool ExportImage(Image image, const char *fileName)
         int ktxFileDataSize = 0;
         unsigned char *ktxFileData = rl_save_ktx_to_memory(image.data, image.width, image.height, image.format, image.mipmaps, &ktxFileDataSize);
         
-        result = SaveFileData(fileName, ktxFileData, ktxFileSize);
+        result = SaveFileData(fileName, ktxFileData, ktxFileDataSize);
 
         RL_FREE(ktxFileData);
     }
