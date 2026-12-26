@@ -220,6 +220,8 @@ typedef struct {
     char *clipboardText;
 } PlatformData;
 
+typedef HANDLE HDROP;
+
 // Define WGL function pointer types (no wglext.h needed)
 typedef HGLRC (WINAPI *PFNWGLCREATECONTEXTATTRIBSARBPROC)(HDC, HGLRC, const int *);
 typedef BOOL (WINAPI *PFNWGLCHOOSEPIXELFORMATARBPROC)(HDC, const int *, const FLOAT *, UINT, int *, UINT *);
@@ -2773,6 +2775,8 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lpara
     {
         case WM_CREATE:
         {
+            DragAcceptFiles(hwnd, TRUE); // Enable file drag and drop
+            
             // WARNING: Not recommended to do OpenGL intialization at this point
 
         } break;
@@ -3142,7 +3146,40 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lpara
         {
             UpdateWindowsKeyNames();
         } break;
+        case WM_DROPFILES:
+        {
+            HDROP hDrop = (HDROP)wparam;
+            
+            // Free previously stored paths
+            for (unsigned int i = 0; i < CORE.Window.dropFileCount; i++) RL_FREE(CORE.Window.dropFilepaths[i]);
+            RL_FREE(CORE.Window.dropFilepaths);
 
+            // Get the number of dropped files
+            CORE.Window.dropFileCount = DragQueryFileW(hDrop, 0xFFFFFFFF, NULL, 0);
+            
+            // Initialize pointers for file paths
+            CORE.Window.dropFilepaths = (char **)RL_CALLOC(CORE.Window.dropFileCount, sizeof(char *));
+            
+            WCHAR wideFilepath[MAX_PATH] = { 0 }; // MAX_PATH = 260 by default
+
+            // Get dropped filenames
+            for (UINT i = 0; i < CORE.Window.dropFileCount; i++)
+            {
+                memset(wideFilepath, 0, MAX_PATH*sizeof(WCHAR));
+                
+                CORE.Window.dropFilepaths[i] = (char *)RL_CALLOC(MAX_FILEPATH_LENGTH, sizeof(char));
+
+                if (DragQueryFileW(hDrop, i, wideFilepath, MAX_PATH))
+                {
+                    // Convert UTF-16 to UTF-8
+                    int filepathLength = WideCharToMultiByte(CP_UTF8, 0, wideFilepath, -1, NULL, 0, NULL, NULL);
+                    if (filepathLength > 0) WideCharToMultiByte(CP_UTF8, 0, wideFilepath, -1, CORE.Window.dropFilepaths[i], filepathLength, NULL, NULL);
+                }
+            }
+
+            // Release the HDROP handle
+            DragFinish(hDrop);
+        } break;
         default: result = DefWindowProcW(hwnd, msg, wparam, lparam); // Message passed directly for execution (default behaviour)
     }
     //------------------------------------------------------------------------------------

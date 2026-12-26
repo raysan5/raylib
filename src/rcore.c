@@ -317,7 +317,7 @@ typedef struct CoreData {
         Size screenMax;                     // Screen maximum width and height (for resizable window)
         Matrix screenScale;                 // Matrix to scale screen (framebuffer rendering)
 
-        char **dropFilepaths;               // Store dropped files paths pointers (provided by GLFW)
+        char **dropFilepaths;               // Store dropped files paths pointers (internally stored by platform backend)
         unsigned int dropFileCount;         // Count dropped files strings
     } Window;
     struct {
@@ -569,7 +569,6 @@ const char *TextFormat(const char *text, ...); // Formatting of text with variab
 //const char *GetMonitorName(int monitor)
 
 // Clipboard interaction support
-// NOTE: Only working on SDL3, GLFW (Windows) and RGFW (Windows)
 // WARNING: It requires support for some additional flags:
 //  - SUPPORT_MODULE_RTEXTURES
 //  - SUPPORT_FILEFORMAT_BMP (Windows clipboard)
