@@ -79,7 +79,13 @@ int main(void)
                 // Stop current recording and save file
                 gifRecording = false;
                 MsfGifResult result = msf_gif_end(&gifState);
+                
+                // NOTE: Disk saving could be very slow and create stutering on main program,
+                // this process could be moved to a second thread and also use a queue system with
+                // pre-allocated memory to keep multiple frames before saving to disk
                 SaveFileData(TextFormat("%s/screenrecording.gif", GetApplicationDirectory()), result.data, (unsigned int)result.dataSize);
+                
+                // If using separate thread, do not free gif data until saved on disk, using a synchronization mechanism
                 msf_gif_free(result);
 
                 TraceLog(LOG_INFO, "Finish animated GIF recording");

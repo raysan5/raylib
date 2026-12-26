@@ -42,11 +42,10 @@ int main(void)
         // Update
         //----------------------------------------------------------------------------------
         // Get the touch point count ( how many fingers are touching the screen )
-        int tCount = GetTouchPointCount();
-        // Clamp touch points available ( set the maximum touch points allowed )
-        if (tCount > MAX_TOUCH_POINTS) tCount = MAX_TOUCH_POINTS;
+        int touchCount = GetTouchPointCount();
+        
         // Get touch points positions
-        for (int i = 0; i < tCount; i++) touchPositions[i] = GetTouchPosition(i);
+        for (int i = 0; i < touchCount; i++) touchPositions[i] = GetTouchPosition(i);
         //----------------------------------------------------------------------------------
 
         // Draw
