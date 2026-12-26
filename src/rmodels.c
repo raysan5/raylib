@@ -6544,6 +6544,9 @@ static bool GetPoseAtTimeGLTF(cgltf_interpolation_type interpolationType, cgltf_
     // Constant animation, no need to interpolate
     if (FloatEquals(tend, tstart))
     {
+        // CUBICSPLINE stores in-tangent, value and out-tangent per key, so select the value
+        if (interpolationType == cgltf_interpolation_type_cubic_spline) keyframe = 3*keyframe + 1;
+
         interpolationType = cgltf_interpolation_type_step;
     }
 
@@ -6591,6 +6594,9 @@ static bool GetPoseAtTimeGLTF(cgltf_interpolation_type interpolationType, cgltf_
                 Vector3 tangent2 = {tmp[0], tmp[1], tmp[2]};
                 Vector3 *r = (Vector3 *)data;
 
+                tangent1 = Vector3Scale(tangent1, duration);
+                tangent2 = Vector3Scale(tangent2, duration);
+
                 *r = Vector3CubicHermite(v1, tangent1, v2, tangent2, t);
             } break;
             default: break;
@@ -6627,11 +6633,11 @@ static bool GetPoseAtTimeGLTF(cgltf_interpolation_type interpolationType, cgltf_
                 cgltf_accessor_read_float(output, 3*keyframe+1, tmp, 4);
                 Vector4 v1 = {tmp[0], tmp[1], tmp[2], tmp[3]};
                 cgltf_accessor_read_float(output, 3*keyframe+2, tmp, 4);
-                Vector4 outTangent1 = {tmp[0], tmp[1], tmp[2], 0.0f};
+                Vector4 outTangent1 = {tmp[0], tmp[1], tmp[2], tmp[3]};
                 cgltf_accessor_read_float(output, 3*(keyframe+1)+1, tmp, 4);
                 Vector4 v2 = {tmp[0], tmp[1], tmp[2], tmp[3]};
                 cgltf_accessor_read_float(output, 3*(keyframe+1), tmp, 4);
-                Vector4 inTangent2 = {tmp[0], tmp[1], tmp[2], 0.0f};
+                Vector4 inTangent2 = {tmp[0], tmp[1], tmp[2], tmp[3]};
                 Vector4 *r = (Vector4 *)data;
 
                 v1 = QuaternionNormalize(v1);
