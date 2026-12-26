@@ -1113,23 +1113,27 @@ void BeginScissorMode(int x, int y, int width, int height)
 
     rlEnableScissorTest();
 
+    // Match viewport offset when drawing to the default framebuffer
+    int offsetX = CORE.Window.usingFbo? 0 : CORE.Window.renderOffset.x/2;
+    int offsetY = CORE.Window.usingFbo? 0 : CORE.Window.renderOffset.y/2;
+
 #if defined(__APPLE__)
     if (!CORE.Window.usingFbo)
     {
         Vector2 scale = { 1.0f, 1.0f };
         if (FLAG_IS_SET(CORE.Window.flags, FLAG_WINDOW_HIGHDPI) && !FLAG_IS_SET(CORE.Window.flags, FLAG_FULLSCREEN_MODE)) scale = GetWindowScaleDPI();
-        rlScissor((int)(x*scale.x), (int)(GetScreenHeight()*scale.y - (((y + height)*scale.y))), (int)(width*scale.x), (int)(height*scale.y));
+        rlScissor((int)(x*scale.x) + offsetX, (int)(GetScreenHeight()*scale.y - (((y + height)*scale.y))) + offsetY, (int)(width*scale.x), (int)(height*scale.y));
     }
 #else
     if (!CORE.Window.usingFbo && FLAG_IS_SET(CORE.Window.flags, FLAG_WINDOW_HIGHDPI) && !FLAG_IS_SET(CORE.Window.flags, FLAG_FULLSCREEN_MODE))
     {
         Vector2 scale = GetWindowScaleDPI();
-        rlScissor((int)(x*scale.x), (int)(CORE.Window.currentFbo.height - (y + height)*scale.y), (int)(width*scale.x), (int)(height*scale.y));
+        rlScissor((int)(x*scale.x) + offsetX, (int)(CORE.Window.currentFbo.height - (y + height)*scale.y) + offsetY, (int)(width*scale.x), (int)(height*scale.y));
     }
 #endif
     else
     {
-        rlScissor(x, CORE.Window.currentFbo.height - (y + height), width, height);
+        rlScissor(x + offsetX, CORE.Window.currentFbo.height - (y + height) + offsetY, width, height);
     }
 }
 
