@@ -1104,10 +1104,12 @@ bool ExportWave(Wave wave, const char *fileName)
             desc.samplerate = wave.sampleRate;
             desc.samples = wave.frameCount;
 
-            int qoaDataSize = 0;
+            unsigned int qoaDataSize = 0;
             void *qoaData = qoa_encode((const short *)wave.data, &desc, &qoaDataSize);
 
             result = SaveFileData(fileName, qoaData, qoaDataSize);
+
+            RL_FREE(qoaData);
         }
         else TRACELOG(LOG_WARNING, "AUDIO: Wave data must be 16 bit per sample for QOA format export");
     }
