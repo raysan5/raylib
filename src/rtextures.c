@@ -12,7 +12,8 @@
 *       #define SUPPORT_FILEFORMAT_JPG      0
 *       #define SUPPORT_FILEFORMAT_GIF      1
 *       #define SUPPORT_FILEFORMAT_QOI      1
-*       #define SUPPORT_FILEFORMAT_PEP      1
+*       #define SUPPORT_FILEFORMAT_BNG      0
+*       #define SUPPORT_FILEFORMAT_PEP      0
 *       #define SUPPORT_FILEFORMAT_PSD      0
 *       #define SUPPORT_FILEFORMAT_HDR      0
 *       #define SUPPORT_FILEFORMAT_PIC      0
@@ -189,6 +190,10 @@
     #if defined(_MSC_VER)
         #pragma warning(pop)            // Disable MSVC warning suppression
     #endif
+#endif
+
+#if SUPPORT_FILEFORMAT_BNG
+    #include "external/bng_fast.h"
 #endif
 
 #if SUPPORT_FILEFORMAT_PEP
@@ -505,14 +510,43 @@ Image LoadImageFromMemory(const char *fileType, const unsigned char *fileData, i
         image.mipmaps = 1;
     }
 #endif
+#if SUPPORT_FILEFORMAT_BNG
+    else if ((strcmp(fileType, ".bng") == 0) || (strcmp(fileType, ".BNG") == 0))
+    {
+        int width = 0;
+        int height = 0;
+
+        // Read BNG file data header info, make sure it's valid
+        if (bng_info(fileData, dataSize, &width, &height))
         {
-            qoi_desc desc = { 0 };
-            image.data = qoi_decode(fileData, dataSize, &desc, 0);   // NOTE: Using channels from file data
-            image.width = desc.width;
-            image.height = desc.height;
-            image.format = (desc.channels == 4)? PIXELFORMAT_UNCOMPRESSED_R8G8B8A8 : PIXELFORMAT_UNCOMPRESSED_R8G8B8;
-            image.mipmaps = 1;
+            unsigned int pixelSizeCap = width*height*4;
+            unsigned int scratchSize = bng_decode_scratch(width, height);
+
+            image.data = RL_CALLOC(pixelSizeCap, 1);
+            void *scratch = RL_CALLOC(scratchSize, 1);
+
+            int success = bng_decode(fileData, dataSize, image.data, width*4, pixelSizeCap, scratch, scratchSize);
+            
+            if (success == 1)
+            {
+                // BNG image data is retrieved as BGRA, channels need to be swapped to RGBA
+                unsigned int pixelCount = width*height;
+                for (unsigned int i = 0; i < pixelCount; i++)
+                {
+                    unsigned char r = ((unsigned char *)image.data)[i*4 + 0];
+                    ((unsigned char *)image.data)[i*4 + 0] = ((unsigned char *)image.data)[i*4 + 2];
+                    ((unsigned char *)image.data)[i*4 + 2] = r;
+                }
+                
+                image.width = width;
+                image.height = height;
+                image.format = PIXELFORMAT_UNCOMPRESSED_R8G8B8A8;
+                image.mipmaps = 1;
+            }
+            
+            RL_FREE(scratch);
         }
+        else TRACELOG(LOG_WARNING, "IMAGE: BNG file info can not be retrieved or not a valid file");
     }
 #endif
 #if SUPPORT_FILEFORMAT_PEP
@@ -716,6 +750,38 @@ bool ExportImage(Image image, const char *fileName)
             
             RL_FREE(qoiData);
         }
+    }
+#endif
+#if SUPPORT_FILEFORMAT_BNG
+    else if (IsFileExtension(fileName, ".bng"))
+    {
+        // Allocate BNG output data and scratch buffers
+        unsigned int bngSizeCap = BNG_MAX_ENCODED(image.width, image.height);
+        unsigned int scratchSize = bng_encode_scratch(image.width, image.height);
+
+        unsigned char *bngData = (unsigned char *)RL_CALLOC(bngSizeCap, 1);
+        void *scratch = RL_CALLOC(scratchSize, 1);
+        
+        // BNG expects image input data as BGRA 32bit, input image data requires processing
+        Image imCopy = ImageCopy(image);
+        ImageFormat(&imCopy, PIXELFORMAT_UNCOMPRESSED_R8G8B8A8);
+        
+        // Convert RGBA image data to BGRA swapping channels
+        unsigned int pixelCount = imCopy.width*imCopy.height;
+        for (unsigned int i = 0; i < pixelCount; i++)
+        {
+            unsigned char r = ((unsigned char *)imCopy.data)[i*4 + 0];
+            ((unsigned char *)imCopy.data)[i*4 + 0] = ((unsigned char *)imCopy.data)[i*4 + 2];
+            ((unsigned char *)imCopy.data)[i*4 + 2] = r;
+        }
+        
+        unsigned int bngDataSize = bng_encode(imCopy.data, imCopy.width, imCopy.height, imCopy.width*4, bngData, bngSizeCap, scratch, scratchSize);
+        
+        if (bngDataSize > 0) result = SaveFileData(fileName, bngData, bngDataSize);
+        
+        UnloadImage(imCopy);
+        RL_FREE(bngData);
+        RL_FREE(scratch);
     }
 #endif
 #if SUPPORT_FILEFORMAT_PEP
