@@ -706,7 +706,7 @@ unsigned char *rl_save_ktx_to_memory(void *image_data, int width, int height, in
             unsigned int data_size = get_pixel_data_size(temp_width, temp_height, format);
 
             RLTEXGPU_MEMCPY(file_data_ptr, &data_size, sizeof(unsigned int));
-            RLTEXGPU_MEMCPY(file_data_ptr + 4, (unsigned char *)data + data_offset, data_size);
+            RLTEXGPU_MEMCPY(file_data_ptr + 4, (unsigned char *)image_data + data_offset, data_size);
 
             temp_width /= 2;
             temp_height /= 2;
