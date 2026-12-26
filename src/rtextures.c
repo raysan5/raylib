@@ -839,17 +839,32 @@ unsigned char *ExportImageToMemory(Image image, const char *fileType, int *dataS
 
     if ((image.width == 0) || (image.height == 0) || (image.data == NULL)) return fileData; // Security check
 
-    int channels = 4;
-
-    if (image.format == PIXELFORMAT_UNCOMPRESSED_GRAYSCALE) channels = 1;
-    else if (image.format == PIXELFORMAT_UNCOMPRESSED_GRAY_ALPHA) channels = 2;
-    else if (image.format == PIXELFORMAT_UNCOMPRESSED_R8G8B8) channels = 3;
-    else if (image.format == PIXELFORMAT_UNCOMPRESSED_R8G8B8A8) channels = 4;
-
 #if SUPPORT_IMAGE_EXPORT
     if ((strcmp(fileType, ".png") == 0) || (strcmp(fileType, ".PNG") == 0))
     {
+        if ((image.format < PIXELFORMAT_UNCOMPRESSED_GRAYSCALE) || (image.format >= PIXELFORMAT_COMPRESSED_DXT1_RGB))
+        {
+            TRACELOG(LOG_WARNING, "IMAGE: Pixel format not supported for PNG memory export");
+            return fileData;
+        }
+
+        int channels = 4;
+        Color *colors = NULL;
+
+        if (image.format == PIXELFORMAT_UNCOMPRESSED_GRAYSCALE) channels = 1;
+        else if (image.format == PIXELFORMAT_UNCOMPRESSED_GRAY_ALPHA) channels = 2;
+        else if (image.format == PIXELFORMAT_UNCOMPRESSED_R8G8B8) channels = 3;
+        else if (image.format == PIXELFORMAT_UNCOMPRESSED_R8G8B8A8) channels = 4;
+        else
+        {
+            // Convert packed and floating-point pixels to RGBA8 as in ExportImage()
+            colors = LoadImageColors(image);
+            if (colors == NULL) return fileData;
+            image.data = colors;
+        }
+
         fileData = stbi_write_png_to_mem((const unsigned char *)image.data, image.width*channels, image.width, image.height, channels, dataSize);
+        if (colors != NULL) UnloadImageColors(colors);
     }
 #else
     TRACELOG(LOG_WARNING, "IMAGE: To export image, enable flag SUPPORT_IMAGE_EXPORT");
@@ -3069,6 +3084,7 @@ Color *LoadImageColors(Image image)
     if ((image.width == 0) || (image.height == 0)) return NULL; // Security check
 
     Color *pixels = (Color *)RL_CALLOC(image.width*image.height, sizeof(Color));
+    if (pixels == NULL) return NULL;
 
     if (image.format >= PIXELFORMAT_COMPRESSED_DXT1_RGB) TRACELOG(LOG_WARNING, "IMAGE: Pixel data retrieval not supported for compressed image formats");
     else
