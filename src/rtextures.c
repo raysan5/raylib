@@ -419,7 +419,6 @@ Image LoadImageAnimFromMemory(const char *fileType, const unsigned char *fileDat
 }
 
 // Load image from memory buffer, fileType refers to extension: i.e. ".png"
-// WARNING: File extension must be provided in lower-case
 Image LoadImageFromMemory(const char *fileType, const unsigned char *fileData, int dataSize)
 {
     Image image = { 0 };
@@ -460,20 +459,17 @@ Image LoadImageFromMemory(const char *fileType, const unsigned char *fileData, i
 #if defined(STBI_REQUIRED)
         // NOTE: Using stb_image to load images (Supports multiple image formats)
 
-        if (fileData != NULL)
+        int comp = 0;
+        image.data = stbi_load_from_memory(fileData, dataSize, &image.width, &image.height, &comp, 0);
+
+        if (image.data != NULL)
         {
-            int comp = 0;
-            image.data = stbi_load_from_memory(fileData, dataSize, &image.width, &image.height, &comp, 0);
+            image.mipmaps = 1;
 
-            if (image.data != NULL)
-            {
-                image.mipmaps = 1;
-
-                if (comp == 1) image.format = PIXELFORMAT_UNCOMPRESSED_GRAYSCALE;
-                else if (comp == 2) image.format = PIXELFORMAT_UNCOMPRESSED_GRAY_ALPHA;
-                else if (comp == 3) image.format = PIXELFORMAT_UNCOMPRESSED_R8G8B8;
-                else if (comp == 4) image.format = PIXELFORMAT_UNCOMPRESSED_R8G8B8A8;
-            }
+            if (comp == 1) image.format = PIXELFORMAT_UNCOMPRESSED_GRAYSCALE;
+            else if (comp == 2) image.format = PIXELFORMAT_UNCOMPRESSED_GRAY_ALPHA;
+            else if (comp == 3) image.format = PIXELFORMAT_UNCOMPRESSED_R8G8B8;
+            else if (comp == 4) image.format = PIXELFORMAT_UNCOMPRESSED_R8G8B8A8;
         }
 #endif
     }
@@ -481,22 +477,19 @@ Image LoadImageFromMemory(const char *fileType, const unsigned char *fileData, i
     else if ((strcmp(fileType, ".hdr") == 0) || (strcmp(fileType, ".HDR") == 0))
     {
 #if defined(STBI_REQUIRED)
-        if (fileData != NULL)
+        int comp = 0;
+        image.data = stbi_loadf_from_memory(fileData, dataSize, &image.width, &image.height, &comp, 0);
+
+        image.mipmaps = 1;
+
+        if (comp == 1) image.format = PIXELFORMAT_UNCOMPRESSED_R32;
+        else if (comp == 3) image.format = PIXELFORMAT_UNCOMPRESSED_R32G32B32;
+        else if (comp == 4) image.format = PIXELFORMAT_UNCOMPRESSED_R32G32B32A32;
+        else
         {
-            int comp = 0;
-            image.data = stbi_loadf_from_memory(fileData, dataSize, &image.width, &image.height, &comp, 0);
-
-            image.mipmaps = 1;
-
-            if (comp == 1) image.format = PIXELFORMAT_UNCOMPRESSED_R32;
-            else if (comp == 3) image.format = PIXELFORMAT_UNCOMPRESSED_R32G32B32;
-            else if (comp == 4) image.format = PIXELFORMAT_UNCOMPRESSED_R32G32B32A32;
-            else
-            {
-                TRACELOG(LOG_WARNING, "IMAGE: HDR file format not supported");
-                UnloadImage(image);
-                image = (Image){ 0 };
-            }
+            TRACELOG(LOG_WARNING, "IMAGE: HDR file format not supported");
+            UnloadImage(image);
+            image = (Image){ 0 };
         }
 #endif
     }
@@ -504,7 +497,14 @@ Image LoadImageFromMemory(const char *fileType, const unsigned char *fileData, i
 #if SUPPORT_FILEFORMAT_QOI
     else if ((strcmp(fileType, ".qoi") == 0) || (strcmp(fileType, ".QOI") == 0))
     {
-        if (fileData != NULL)
+        qoi_desc desc = { 0 };
+        image.data = qoi_decode(fileData, dataSize, &desc, 0);   // NOTE: Using channels from file data
+        image.width = desc.width;
+        image.height = desc.height;
+        image.format = (desc.channels == 4)? PIXELFORMAT_UNCOMPRESSED_R8G8B8A8 : PIXELFORMAT_UNCOMPRESSED_R8G8B8;
+        image.mipmaps = 1;
+    }
+#endif
         {
             qoi_desc desc = { 0 };
             image.data = qoi_decode(fileData, dataSize, &desc, 0);   // NOTE: Using channels from file data
@@ -518,25 +518,22 @@ Image LoadImageFromMemory(const char *fileType, const unsigned char *fileData, i
 #if SUPPORT_FILEFORMAT_PEP
     else if ((strcmp(fileType, ".pep") == 0) || (strcmp(fileType, ".PEP") == 0))
     {
-        if (fileData != NULL)
-        {
-            // Deserialize file data into pep structure
-            pep p = pep_deserialize(fileData, dataSize);
+        // Deserialize file data into pep structure
+        pep p = pep_deserialize(fileData, dataSize);
 
-            // Decompress pep data for image struct
-            // Decompression options:
-            //  - First color transparent, 3rd parameter: 1
-            //  - Premultiply alpha on loading, 4th parameter: 1
-            unsigned int *pepData = pep_decompress(&p, pep_rgba, 1, 1);
+        // Decompress pep data for image struct
+        // Decompression options:
+        //  - First color transparent, 3rd parameter: 1
+        //  - Premultiply alpha on loading, 4th parameter: 1
+        unsigned int *pepData = pep_decompress(&p, pep_rgba, 1, 1);
 
-            image.data = pepData;
-            image.width = p.width;
-            image.height = p.height;
-            image.format = PIXELFORMAT_UNCOMPRESSED_R8G8B8A8;
-            image.mipmaps = 1;
+        image.data = pepData;
+        image.width = p.width;
+        image.height = p.height;
+        image.format = PIXELFORMAT_UNCOMPRESSED_R8G8B8A8;
+        image.mipmaps = 1;
 
-            pep_free(&p);
-        }
+        pep_free(&p);
     }
 #endif
 #if SUPPORT_FILEFORMAT_DDS
