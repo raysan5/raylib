@@ -126,6 +126,7 @@ typedef struct {
 extern CoreData CORE;                   // Global CORE state context
 
 static PlatformData platform = { 0 };   // Platform specific data
+static bool mouseReleaseDelayed[MAX_MOUSE_BUTTONS] = { 0 };   // Mouse button release delayed to next frame
 
 //----------------------------------------------------------------------------------
 // Module Internal Functions Declaration
@@ -1361,6 +1362,9 @@ void PollInputEvents(void)
         CORE.Input.Touch.currentPosition[i] = (Vector2){ 0, 0 };
     }
 
+    // Release buttons that were pressed and released in the previous frame
+    for (int i = 0; i < MAX_MOUSE_BUTTONS; i++) if (mouseReleaseDelayed[i]) MouseButtonCallback(platform.handle, i, GLFW_RELEASE, 0);
+
     // Map touch position to mouse position for convenience
     // WARNING: If the target desktop device supports touch screen, this behaviour should be reviewed!
     // TODO: GLFW does not support multi-touch input yet
@@ -2199,6 +2203,10 @@ static void MouseButtonCallback(GLFWwindow *window, int button, int action, int 
 {
     // WARNING: GLFW could only return GLFW_PRESS (1) or GLFW_RELEASE (0) for now,
     // but future releases may add more actions (i.e. GLFW_REPEAT)
+    // Delay a release in the same frame as the press, otherwise the click is never seen
+    mouseReleaseDelayed[button] = (action == GLFW_RELEASE) && CORE.Input.Mouse.currentButtonState[button] && !CORE.Input.Mouse.previousButtonState[button];
+    if (mouseReleaseDelayed[button]) return;
+
     CORE.Input.Mouse.currentButtonState[button] = action;
 
     // Processing mouse events as touches, using button id as touch id

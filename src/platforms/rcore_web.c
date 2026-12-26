@@ -87,6 +87,7 @@ typedef struct {
 extern CoreData CORE;                   // Global CORE state context
 
 static PlatformData platform = { 0 };   // Platform specific data
+static bool mouseReleaseDelayed[MAX_MOUSE_BUTTONS] = { 0 };   // Mouse button release delayed to next frame
 
 //----------------------------------------------------------------------------------
 // Global Variables Definition
@@ -1132,6 +1133,9 @@ void PollInputEvents(void)
     // Register previous touch positions
     for (int i = 0; i < MAX_TOUCH_POINTS; i++) CORE.Input.Touch.previousPosition[i] = CORE.Input.Touch.currentPosition[i];
 
+    // Release buttons that were pressed and released in the previous frame
+    for (int i = 0; i < MAX_MOUSE_BUTTONS; i++) if (mouseReleaseDelayed[i]) MouseButtonCallback(platform.handle, i, GLFW_RELEASE, 0);
+
     // Reset touch positions
     // TODO: It resets on target platform the mouse position and not filled again until a move-event,
     // so, if mouse is not moved it returns a (0, 0) position... this behaviour should be reviewed!
@@ -1676,6 +1680,10 @@ static void MouseButtonCallback(GLFWwindow *window, int button, int action, int 
 {
     // WARNING: GLFW could only return GLFW_PRESS (1) or GLFW_RELEASE (0) for now,
     // but future releases may add more actions (i.e. GLFW_REPEAT)
+    // Delay a release in the same frame as the press, otherwise the click is never seen
+    mouseReleaseDelayed[button] = (action == GLFW_RELEASE) && CORE.Input.Mouse.currentButtonState[button] && !CORE.Input.Mouse.previousButtonState[button];
+    if (mouseReleaseDelayed[button]) return;
+
     CORE.Input.Mouse.currentButtonState[button] = action;
     CORE.Input.Touch.currentTouchState[button] = action;
 }
