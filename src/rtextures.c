@@ -3459,7 +3459,7 @@ void ImageClearBackground(Image *dst, Color color)
     if ((dst->data == NULL) || (dst->width == 0) || (dst->height == 0)) return;
 
     // Fill in first pixel based on image format
-    ImageDrawPixel(dst, 0, 0, color);
+    SetPixelColor(dst->data, color, dst->format);
 
     unsigned char *pSrcPixel = (unsigned char *)dst->data;
     int bytesPerPixel = GetPixelDataSize(1, 1, dst->format);
