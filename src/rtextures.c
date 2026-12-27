@@ -3974,25 +3974,40 @@ void ImageDrawRectangleRec(Image *dst, Rectangle rec, Color color)
 
     int sy = (int)rec.y;
     int sx = (int)rec.x;
+    int width = (int)rec.width;
+    int height = (int)rec.height;
+
+    // Nothing to draw: empty rectangle or fully transparent color (as in ImageDrawPixel())
+    if ((width <= 0) || (height <= 0) || (color.a == 0)) return;
+
+    // Semi-transparent color: every pixel is blended with its own background
+    if (color.a < 255)
+    {
+        for (int y = sy; y < (sy + height); y++)
+        {
+            for (int x = sx; x < (sx + width); x++) ImageDrawPixel(dst, x, y, color);
+        }
+
+        return;
+    }
 
     int bytesPerPixel = GetPixelDataSize(1, 1, dst->format);
-
-    // NOTE: Let pixel drawing manage format conversion
-    ImageDrawPixel(dst, sx, sy, color);
-
     int bytesOffset = ((sy*dst->width) + sx)*bytesPerPixel;
     unsigned char *pSrcPixel = (unsigned char *)dst->data + bytesOffset;
 
+    // Opaque color: fill in first pixel based on image format, no blending needed
+    SetPixelColor(pSrcPixel, color, dst->format);
+
     // Repeat the first pixel data throughout the row
-    for (int x = 1; x < (int)rec.width; x *= 2)
+    for (int x = 1; x < width; x *= 2)
     {
-        int pixelsToCopy = MIN(x, (int)rec.width - x);
+        int pixelsToCopy = MIN(x, width - x);
         memcpy(pSrcPixel + x*bytesPerPixel, pSrcPixel, pixelsToCopy*bytesPerPixel);
     }
 
     // Repeat the first row data for all other rows
-    int bytesPerRow = bytesPerPixel*(int)rec.width;
-    for (int y = 1; y < (int)rec.height; y++)
+    int bytesPerRow = bytesPerPixel*width;
+    for (int y = 1; y < height; y++)
     {
         memcpy(pSrcPixel + (y*dst->width)*bytesPerPixel, pSrcPixel, bytesPerRow);
     }
@@ -4153,12 +4168,15 @@ void ImageDrawCircle(Image *dst, int centerX, int centerY, int radius, Color col
     int y = radius;
     int decesionParameter = 3 - 2*radius;
 
+    // NOTE: Every row is drawn only once, so semi-transparent colors are not blended twice
     while (y >= x)
     {
-        ImageDrawRectangle(dst, centerX - x, centerY + y, x*2 + 1, 1, color);
-        ImageDrawRectangle(dst, centerX - x, centerY - y, x*2 + 1, 1, color);
+        // Rows at centerY +/- x, x grows every step
         ImageDrawRectangle(dst, centerX - y, centerY + x, y*2 + 1, 1, color);
-        ImageDrawRectangle(dst, centerX - y, centerY - x, y*2 + 1, 1, color);
+        if (x > 0) ImageDrawRectangle(dst, centerX - y, centerY - x, y*2 + 1, 1, color);
+
+        int prevX = x;
+        int prevY = y;
         x++;
 
         if (decesionParameter > 0)
@@ -4167,6 +4185,14 @@ void ImageDrawCircle(Image *dst, int centerX, int centerY, int radius, Color col
             decesionParameter = decesionParameter + 4*(x - y) + 10;
         }
         else decesionParameter = decesionParameter + 4*x + 6;
+
+        // Rows at centerY +/- y, drawn at their widest (last step before y changes),
+        // unless they are the rows just drawn (x == y)
+        if ((y != prevY) && (prevY != prevX))
+        {
+            ImageDrawRectangle(dst, centerX - prevX, centerY + prevY, prevX*2 + 1, 1, color);
+            ImageDrawRectangle(dst, centerX - prevX, centerY - prevY, prevX*2 + 1, 1, color);
+        }
     }
 }
 
