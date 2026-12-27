@@ -3977,10 +3977,10 @@ void ImageDrawRectangleRec(Image *dst, Rectangle rec, Color color)
     int width = (int)rec.width;
     int height = (int)rec.height;
 
-    // Nothing to draw: empty rectangle or fully transparent color (as in ImageDrawPixel())
+    // Nothing to draw for empty rectangles or fully transparent colors
     if ((width <= 0) || (height <= 0) || (color.a == 0)) return;
 
-    // Semi-transparent color: every pixel is blended with its own background
+    // Semi-transparent color, blend every pixel
     if (color.a < 255)
     {
         for (int y = sy; y < (sy + height); y++)
@@ -3995,7 +3995,7 @@ void ImageDrawRectangleRec(Image *dst, Rectangle rec, Color color)
     int bytesOffset = ((sy*dst->width) + sx)*bytesPerPixel;
     unsigned char *pSrcPixel = (unsigned char *)dst->data + bytesOffset;
 
-    // Opaque color: fill in first pixel based on image format, no blending needed
+    // Opaque color, fill in first pixel based on image format
     SetPixelColor(pSrcPixel, color, dst->format);
 
     // Repeat the first pixel data throughout the row
@@ -4168,10 +4168,10 @@ void ImageDrawCircle(Image *dst, int centerX, int centerY, int radius, Color col
     int y = radius;
     int decesionParameter = 3 - 2*radius;
 
-    // NOTE: Every row is drawn only once, so semi-transparent colors are not blended twice
+    // NOTE: Each row is drawn only once, so semi-transparent colors blend only once
     while (y >= x)
     {
-        // Rows at centerY +/- x, x grows every step
+        // Middle band: one row per step
         ImageDrawRectangle(dst, centerX - y, centerY + x, y*2 + 1, 1, color);
         if (x > 0) ImageDrawRectangle(dst, centerX - y, centerY - x, y*2 + 1, 1, color);
 
@@ -4186,8 +4186,8 @@ void ImageDrawCircle(Image *dst, int centerX, int centerY, int radius, Color col
         }
         else decesionParameter = decesionParameter + 4*x + 6;
 
-        // Rows at centerY +/- y, drawn at their widest (last step before y changes),
-        // unless they are the rows just drawn (x == y)
+        // Top and bottom caps: a row is complete when y changes,
+        // draw it unless it is the middle band row just drawn
         if ((y != prevY) && (prevY != prevX))
         {
             ImageDrawRectangle(dst, centerX - prevX, centerY + prevY, prevX*2 + 1, 1, color);
