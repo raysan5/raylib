@@ -135,11 +135,7 @@ int main(void)
 
             BeginMode3D(camera);
 
-                BeginShaderMode(shader);
-
-                    DrawModel(plane, Vector3Zero(), 2.0f, WHITE);
-
-                EndShaderMode();
+                DrawModel(plane, Vector3Zero(), 2.0f, WHITE);
 
                 // Draw sphere to show light position
                 DrawSphereWires(lightPosition, 0.2f, 8, 8, ORANGE);
