@@ -710,12 +710,16 @@ void InitWindow(int width, int height, const char *title)
     #endif
 #endif
 
-    // NOTE: Should be already initialized to 0 but just in case
+    // Initialize required states
+    // NOTE: Some of them should already be 0
     CORE.Time.frameCounter = 0;
     CORE.Window.shouldClose = false;
-
-    // Initialize random seed using available timer source instead of standard time() on embedded platforms
-#ifndef PICO_RP2350
+    CORE.Input.Mouse.cursorOnScreen = true;
+    
+    // Initialize random seed
+    // NOTE: Using time(NULL) or available timer source on embedded platforms
+    // TODO: This platform-specific code shouldn't be here
+#if !defined(PICO_RP2350)
     SetRandomSeed((unsigned int)time(NULL));
 #else
     SetRandomSeed(get_rand_32());
