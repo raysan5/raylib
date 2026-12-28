@@ -885,12 +885,16 @@ RLAPI void rlLoadDrawQuad(void);     // Load and draw a quad
     #define GL_GLEXT_PROTOTYPES
     #include <GLES2/gl2ext.h>           // OpenGL ES 2.0 extensions library
 #elif defined(GRAPHICS_API_OPENGL_ES2)
-    // NOTE: OpenGL ES 2.0 can be enabled on Desktop platforms,
-    // in that case, functions are loaded from a custom glad for OpenGL ES 2.0
-    // TODO: rlgl OpenGL ES 2.0 selection shouldn't depend on raylib platform macros, a specific GLAD shouldn't be neither required
-    #if defined(PLATFORM_DESKTOP_GLFW) || defined(PLATFORM_DESKTOP_SDL)
-        #define GLAD_GLES2_IMPLEMENTATION
-        #include "external/glad_gles2.h"
+    // NOTE: OpenGL ES 2.0+ can be enabled on Desktop platforms,
+    // in that case, functions should be loaded from a custom glad for OpenGL ES 2.0+
+    // WARNING: To avoid platform-dependant code in this module and considering the
+    // very limited use case of OpenGL ES on desktop, plus the required dependency cost,
+    // support has been removed from rlgl and left implementation to users
+    
+    // Sample code to implement custom OpenGL ES 2.0+ extensions loading on desktop
+    #if defined(GRAPHICS_API_OPENGL_ES_DESKTOP)
+        //#define GLAD_GLES2_IMPLEMENTATION
+        //#include "external/glad_gles2.h"  // Generate from: https://gen.glad.sh/
     #else
         #define GL_GLEXT_PROTOTYPES
         //#include <EGL/egl.h>          // EGL library -> not required, platform layer
@@ -898,8 +902,9 @@ RLAPI void rlLoadDrawQuad(void);     // Load and draw a quad
         #include <GLES2/gl2ext.h>       // OpenGL ES 2.0 extensions library
     #endif
 
-    // It seems OpenGL ES 2.0 instancing entry points are not defined on Raspberry Pi
+    // It seems OpenGL ES 2.0 instancing entry points are not defined by 
     // provided headers (despite being defined in official Khronos GLES2 headers)
+    // on some embedded platforms (Raspberry Pi)
     // TODO: Avoid raylib platform-dependent code on rlgl, it should be a completely portable library
     #if defined(PLATFORM_DRM)           // Use CONFIG_DRM?
     typedef void (GL_APIENTRYP PFNGLDRAWARRAYSINSTANCEDEXTPROC) (GLenum mode, GLint start, GLsizei count, GLsizei primcount);
@@ -2442,7 +2447,8 @@ void rlLoadExtensions(void *loader)
     RLGL.ExtSupported.maxDepthBits = 24;
     RLGL.ExtSupported.texAnisoFilter = true;
     RLGL.ExtSupported.texMirrorClamp = true;
-    // TODO: Check for additional OpenGL ES 3.0 supported extensions:
+    
+    // TODO: Check for additional OpenGL ES 3.0 supported extensions
     //RLGL.ExtSupported.texCompDXT = true;
     //RLGL.ExtSupported.texCompETC1 = true;
     //RLGL.ExtSupported.texCompETC2 = true;
@@ -2454,18 +2460,18 @@ void rlLoadExtensions(void *loader)
 
 #elif defined(GRAPHICS_API_OPENGL_ES2)
 
-    #if defined(PLATFORM_DESKTOP_GLFW) || defined(PLATFORM_DESKTOP_SDL)
-    // TODO: Support GLAD loader for OpenGL ES 3.0
-    if (gladLoadGLES2((GLADloadfunc)loader) == 0) TRACELOG(RL_LOG_WARNING, "GLAD: Cannot load OpenGL ES2.0 functions");
-    else TRACELOG(RL_LOG_INFO, "GLAD: OpenGL ES 2.0 loaded successfully");
-    #endif
+    // Sample code to implement custom OpenGL ES 2.0+ extensions loading on desktop
+    //#if defined(GRAPHICS_API_OPENGL_ES_DESKTOP)
+    //if (gladLoadGLES2((GLADloadfunc)loader) == 0) TRACELOG(RL_LOG_WARNING, "GLAD: Cannot load OpenGL ES functions");
+    //else TRACELOG(RL_LOG_INFO, "GLAD: OpenGL ES loaded successfully");
+    //#endif
 
     // Get supported extensions list
     GLint numExt = 0;
     const char **extList = (const char **)RL_CALLOC(512, sizeof(const char *)); // Allocate 512 strings pointers (2 KB)
     const char *extensions = (const char *)glGetString(GL_EXTENSIONS);  // One big const string
 
-    // NOTE: String duplication rquired because glGetString() returns a const string
+    // NOTE: String duplication required because glGetString() returns a const string
     int extensionsLength = (int)strlen(extensions); // Get extensions string size in bytes
     char *extensionsDup = (char *)RL_CALLOC(extensionsLength + 1, sizeof(char)); // Allocate space for copy with additional EOL byte
     snprintf(extensionsDup, extensionsLength, "%s", extensions);
@@ -2489,6 +2495,7 @@ void rlLoadExtensions(void *loader)
 #endif
 
     // Check required extensions
+    // NOTE: Loading entry points manually for required extensions, if available
     for (int i = 0; i < numExt; i++)
     {
         // Check VAO support
@@ -3404,7 +3411,7 @@ unsigned int rlLoadTextureDepth(int width, int height, bool useRenderBuffer)
     unsigned int id = 0;
     if (!isGpuReady) { TRACELOG(RL_LOG_WARNING, "GL: GPU is not ready to load data, trying to load before InitWindow()?"); return id; }
 
-    // TODO: Support FLOAT 32bit Depth texture if supported
+    // TODO: Support FLOAT 32bit depth textures
     // NOTE: That 'useRenderBuffer' bool as input parameter is ugly, afaik,
     // it's one of the very few raylib function accepting a config bool input parameter,
     // it can probably be improved with a 'type' param: DEPTH_TEXTURE_24BIT, DEPTH_RENDERBUFFER_16BIT, DEPTH_TEXTURE_FLOAT32...
