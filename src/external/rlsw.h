@@ -3259,6 +3259,9 @@ static const sw_raster_quad_f SW_RASTER_QUAD_TABLE[] = {
 //-------------------------------------------------------------------------------------------
 #define SW_RASTER_LINE_STATE_MASK SW_FLAGS(COLOR_INTERP, DEPTH_TEST, BLEND)
 
+// NOTE: Forward declared for SW_RASTER_LINE_THIN
+static void sw_line_clip_steps(int pos, int inc, int min, int max, int *start, int *end);
+
 #define SW_RASTER_LINE_STATES NONE
 #include __FILE__ // IWYU pragma: keep
 #undef SW_RASTER_LINE_STATES
@@ -3646,14 +3649,8 @@ static bool sw_line_clip(sw_vertex_t *v0, sw_vertex_t *v1)
     if (!sw_line_clip_coord(v0->position[3] - v0->position[2], -dH[3] + dH[2], &t0, &t1)) return false;
     if (!sw_line_clip_coord(v0->position[3] + v0->position[2], -dH[3] - dH[2], &t0, &t1)) return false;
 
-    // Clipping Scissor
-    if (RLSW.userState & SW_STATE_SCISSOR_TEST)
-    {
-        if (!sw_line_clip_coord(v0->position[0] - RLSW.scClipMin[0]*v0->position[3], RLSW.scClipMin[0]*dH[3] - dH[0], &t0, &t1)) return false;
-        if (!sw_line_clip_coord(RLSW.scClipMax[0]*v0->position[3] - v0->position[0], dH[0] - RLSW.scClipMax[0]*dH[3], &t0, &t1)) return false;
-        if (!sw_line_clip_coord(v0->position[1] - RLSW.scClipMin[1]*v0->position[3], RLSW.scClipMin[1]*dH[3] - dH[1], &t0, &t1)) return false;
-        if (!sw_line_clip_coord(RLSW.scClipMax[1]*v0->position[3] - v0->position[1], dH[1] - RLSW.scClipMax[1]*dH[3], &t0, &t1)) return false;
-    }
+    // NOTE: Scissor is applied in pixel space by the rasterizer, clipping against it
+    //       here would move the endpoints and change which pixels the line covers
 
     // Interpolation of new coordinates
     if (t1 < 1.0f)
@@ -3675,6 +3672,41 @@ static bool sw_line_clip(sw_vertex_t *v0, sw_vertex_t *v1)
     }
 
     return true;
+}
+
+// Reduce the line steps [start, end) to those inside [min, max), 'pos' and 'inc' are 16.16 fixed point
+static void sw_line_clip_steps(int pos, int inc, int min, int max, int *start, int *end)
+{
+    if ((*start >= *end) || (min >= max)) { *end = *start; return; }
+
+    // NOTE: Positions in (-1, 0) are truncated to pixel 0
+    int one = 1 << 16;
+    int lower = (min > 0)? min*one : (1 - one);
+    int upper = max*one;
+
+    int first = pos + inc*(*start);
+    int last = pos + inc*(*end - 1);
+
+    // Completely inside or completely outside
+    if ((first >= lower) && (first < upper) && (last >= lower) && (last < upper)) return;
+    if (((first < lower) && (last < lower)) || ((first >= upper) && (last >= upper))) { *end = *start; return; }
+
+    // Partially inside, get the steps where the line enters and leaves
+    int enter = 0;
+    int leave = *end - *start;
+    if (inc > 0)
+    {
+        if (first < lower) enter = (lower - first + inc - 1)/inc;
+        if (last >= upper) leave = (upper - first + inc - 1)/inc;
+    }
+    else
+    {
+        if (first >= upper) enter = (first - upper)/-inc + 1;
+        if (last < lower) leave = (first - lower)/-inc + 1;
+    }
+
+    *end = *start + leave;
+    *start += enter;
 }
 
 static bool sw_line_clip_and_project(sw_vertex_t *v0, sw_vertex_t *v1)
@@ -5913,60 +5945,83 @@ static void SW_RASTER_LINE_THIN(const sw_vertex_t *v0, const sw_vertex_t *v1)
     float dx = x1 - x0;
     float dy = y1 - y0;
 
-    // Compute dominant axis and subpixel offset
-    float steps, substep;
-    if (fabsf(dx) > fabsf(dy))
-    {
-        steps = fabsf(dx);
-        if (steps < 1.0f) return;
-        substep = (dx >= 0.0f)? (1.0f - sw_fract(x0)) : sw_fract(x0);
-    }
-    else
-    {
-        steps = fabsf(dy);
-        if (steps < 1.0f) return;
-        substep = (dy >= 0.0f)? (1.0f - sw_fract(y0)) : sw_fract(y0);
-    }
+    // Compute dominant axis (one pixel per step)
+    bool xMajor = (fabsf(dx) > fabsf(dy));
+    float majorPos = xMajor? x0 : y0;
+    float majorDelta = xMajor? dx : dy;
+    float steps = fabsf(majorDelta);
+    if (steps < 1.0f) return;
+
+    // Compute first pixel and subpixel offset
+    float majorFloor = floorf(majorPos);
+    float majorFract = majorPos - majorFloor;
+    int majorInc = (majorDelta >= 0.0f)? 1 : -1;
+    int majorStart = (int)majorFloor + ((majorInc > 0)? 1 : 0);
+    float substep = (majorInc > 0)? (1.0f - majorFract) : majorFract;
 
     // Line setup, independent of pipeline state
     float stepRcp = sw_rcp(steps);
-    float xInc = dx*stepRcp;
-    float yInc = dy*stepRcp;
-    int numPixels = (int)(steps - substep) + 1;
-    const int fbWidth = RLSW.colorBuffer->width;
+    float minorDelta = (xMajor? dy : dx)*stepRcp;
+    float minorPos = (xMajor? y0 : x0) + minorDelta*substep;
+
+    // NOTE: 16.16 fixed point, covered pixels do not depend on the starting step
+    int minorInc = (int)(minorDelta*65536.0f);
+    int minorStart = (int)(minorPos*65536.0f);
+    int fbWidth = RLSW.colorBuffer->width;
+    int fbHeight = RLSW.colorBuffer->height;
+
+    // Get renderable area
+    int xMin = 0, xMax = fbWidth;
+    int yMin = 0, yMax = fbHeight;
+    if (RLSW.userState & SW_STATE_SCISSOR_TEST)
+    {
+        xMin = sw_clamp_int(RLSW.scMin[0], 0, fbWidth);
+        xMax = sw_clamp_int(RLSW.scMax[0], 0, fbWidth);
+        yMin = sw_clamp_int(RLSW.scMin[1], 0, fbHeight);
+        yMax = sw_clamp_int(RLSW.scMax[1], 0, fbHeight);
+    }
+
+    int numSteps = (int)(steps - substep) + 1;
+
+    // Get visible steps
+    int majorMin = xMajor? xMin : yMin;
+    int majorMax = xMajor? xMax : yMax;
+    int start = (majorInc > 0)? (majorMin - majorStart) : (majorStart - majorMax + 1);
+    int end = (majorInc > 0)? (majorMax - majorStart) : (majorStart - majorMin + 1);
+    if (start < 0) start = 0;
+    if (end > numSteps) end = numSteps;
+    sw_line_clip_steps(minorStart, minorInc, xMajor? yMin : xMin, xMajor? yMax : xMax, &start, &end);
+
+    // Compute framebuffer offsets
+    int majorStride = xMajor? majorInc : majorInc*fbWidth;
+    int minorStride = xMajor? fbWidth : 1;
+    int majorOffset = (xMajor? majorStart : majorStart*fbWidth) + start*majorStride;
+    int minor = minorStart + minorInc*start;
+
     uint8_t *cPixels = RLSW.colorBuffer->pixels;
 #if (SW_RASTER_LINE_FLAGS) & SW_STATE_DEPTH_TEST
     uint8_t *dPixels = RLSW.depthBuffer->pixels;
-#endif
-
-    // Initializing the interpolation starting values
-    float x = x0 + xInc*substep;
-    float y = y0 + yInc*substep;
-#if (SW_RASTER_LINE_FLAGS) & SW_STATE_DEPTH_TEST
     float zInc = (v1->position[2] - v0->position[2])*stepRcp;
-    float z = v0->position[2] + zInc*substep;
+    float z = v0->position[2] + zInc*(substep + (float)start);
 #endif
 #if (SW_RASTER_LINE_FLAGS) & SW_STATE_COLOR_INTERP
-    float cInc[4], color[4];
+    float cInc[4], srcColor[4];
     SW_VEC_OP(cInc[i] = (v1->color[i] - v0->color[i])*stepRcp, i, 4);
-    SW_VEC_OP(color[i] = v0->color[i] + cInc[i]*substep, i, 4);
+    SW_VEC_OP(srcColor[i] = v0->color[i] + cInc[i]*(substep + (float)start), i, 4);
 #else
     // Flat: constant across the whole line, computed once for the whole loop
     const float *srcColor = v0->color;
 #endif
 
-    for (int i = 0; i < numPixels; i++)
+    for (int i = start; i < end; i++)
     {
-        int px = x;
-        int py = y;
-
-        int baseOffset = py*fbWidth + px;
+        // Fixed point to int, truncated towards zero
+        int minorPixel = (minor + ((minor >> 31) & 0xFFFF)) >> 16;
+        int baseOffset = majorOffset + minorPixel*minorStride;
         uint8_t *cPtr = cPixels + baseOffset*SW_FRAMEBUFFER_COLOR_SIZE;
     #if (SW_RASTER_LINE_FLAGS) & SW_STATE_DEPTH_TEST
         uint8_t *dPtr = dPixels + baseOffset*SW_FRAMEBUFFER_DEPTH_SIZE;
-    #endif
 
-    #if (SW_RASTER_LINE_FLAGS) & SW_STATE_DEPTH_TEST
         // TODO: Implement different depth funcs?
         float depth = SW_FRAMEBUFFER_DEPTH_GET(dPtr, 0);
         if (z <= depth)
@@ -5974,10 +6029,6 @@ static void SW_RASTER_LINE_THIN(const sw_vertex_t *v0, const sw_vertex_t *v1)
             // TODO: Implement depth mask
             SW_FRAMEBUFFER_DEPTH_SET(dPtr, z, 0);
     #endif
-
-        #if (SW_RASTER_LINE_FLAGS) & SW_STATE_COLOR_INTERP
-            const float *srcColor = color;
-        #endif
 
         #if (SW_RASTER_LINE_FLAGS) & SW_STATE_BLEND
             float dstColor[4];
@@ -5993,13 +6044,13 @@ static void SW_RASTER_LINE_THIN(const sw_vertex_t *v0, const sw_vertex_t *v1)
     #endif
 
         // Advance unconditionally: depth test only guards the write above
-        x += xInc;
-        y += yInc;
+        majorOffset += majorStride;
+        minor += minorInc;
     #if (SW_RASTER_LINE_FLAGS) & SW_STATE_DEPTH_TEST
         z += zInc;
     #endif
     #if (SW_RASTER_LINE_FLAGS) & SW_STATE_COLOR_INTERP
-        SW_VEC_OP(color[i] += cInc[i], i, 4);
+        SW_VEC_OP(srcColor[i] += cInc[i], i, 4);
     #endif
     }
 }
