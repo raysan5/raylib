@@ -2106,6 +2106,12 @@ void PollInputEvents(void)
 // Module Internal Functions Definition
 //----------------------------------------------------------------------------------
 
+// SDL2 returns a data pointer and SDL3 returns a function pointer
+static rlglApiProc LoadGLProcSDL(const char *name)
+{
+    return (rlglApiProc)SDL_GL_GetProcAddress(name);
+}
+
 // Initialize platform: graphics, inputs and more
 int InitPlatform(void)
 {
@@ -2259,7 +2265,7 @@ int InitPlatform(void)
 
             // Load OpenGL extensions
             // NOTE: GL procedures address loader is required to load extensions
-            rlLoadExtensions(SDL_GL_GetProcAddress);
+            rlLoadExtensions(LoadGLProcSDL);
         }
     }
     else

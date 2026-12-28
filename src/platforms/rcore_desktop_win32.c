@@ -901,7 +901,7 @@ static bool UpdateWindowSize(int mode, HWND hwnd, int width, int height, unsigne
 }
 
 // Get OpenGL function pointers
-static void *WglGetProcAddress(const char *procname)
+static rlglApiProc WglGetProcAddress(const char *procname)
 {
     void *proc = (void *)wglGetProcAddress(procname);
 
@@ -921,7 +921,7 @@ static void *WglGetProcAddress(const char *procname)
         //else TRACELOG(LOG_INFO, "GL: Found entry point for %s [%p]", procname, proc);
     }
 
-    return proc;
+    return (rlglApiProc)proc;
 }
 
 // Get cursor name

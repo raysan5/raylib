@@ -1031,9 +1031,15 @@ RLAPI void rlLoadDrawQuad(void);     // Load and draw a quad
 //----------------------------------------------------------------------------------
 // Module Types and Structures Definition
 //----------------------------------------------------------------------------------
-#if defined(GRAPHICS_API_OPENGL_33) || defined(GRAPHICS_API_OPENGL_ES2)
+#if defined(GRAPHICS_API_OPENGL_33)
+typedef GLADapiproc rlglApiProc;
+typedef GLADloadfunc rlglLoadProc;
+#else
+typedef void *rlglApiProc;
+typedef rlglApiProc (*rlglLoadProc)(const char *name);
+#endif
 
-typedef void *(*rlglLoadProc)(const char *name);   // OpenGL extension functions loader signature (same as GLADloadproc)
+#if defined(GRAPHICS_API_OPENGL_33) || defined(GRAPHICS_API_OPENGL_ES2)
 
 typedef struct rlglData {
     rlRenderBatch *currentBatch;            // Current render batch
@@ -2677,7 +2683,7 @@ void *rlGetProcAddress(const char *procName)
 {
     void *func = NULL;
 #if defined(GRAPHICS_API_OPENGL_33) || defined(GRAPHICS_API_OPENGL_ES2)
-    func = RLGL.loader(procName);
+    func = (void *)RLGL.loader(procName);
 #endif
     return func;
 }
