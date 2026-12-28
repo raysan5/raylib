@@ -110,7 +110,7 @@
 #include <math.h>                   // Required for: tan() [Used in BeginMode3D()], atan2f() [Used in LoadVrStereoConfig()]
 
 // TODO: This platform-specific code shouldn't be here
-#if defined(PICO_RP2350)
+#if !defined(PICO_RP2350)
     #include <time.h>               // Required for: time() [Used in InitTimer()]
 #else
     #include "pico/rand.h"          // Pico implements its own hardware timer, providing own random lib
