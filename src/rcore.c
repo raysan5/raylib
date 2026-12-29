@@ -2393,7 +2393,7 @@ bool IsFileExtension(const char *fileName, const char *ext)
     #define MAX_FILE_EXTENSIONS  32
 
     bool result = false;
-    const char *fileExt = GetFileExtension(fileName);
+    const char *fileExt = GetFileExtension(fileName); // NOTE: Hidden files not considered: .gitignore
 
     // WARNING: fileExt points to last '.' on fileName string but it could happen
     // that fileName is not correct: "myfile.png more text following\n"
@@ -2541,7 +2541,7 @@ const char *GetFileExtension(const char *fileName)
     const char *name = GetFileName(fileName);
     const char *dot = strrchr(name, '.');
 
-    if ((dot == NULL) || (dot == name)) return NULL;     // No extension for hidden files: ".gitignore"
+    if ((dot == NULL) || (dot == name)) return NULL; // No extension for hidden files: ".gitignore"
 
     return dot;
 }
@@ -3057,21 +3057,21 @@ unsigned int GetDirectoryFileCountEx(const char *basePath, const char *filter, b
     char path[MAX_FILEPATH_LENGTH] = { 0 };
     memset(path, 0, MAX_FILEPATH_LENGTH);
 
-    struct dirent *entity;
+    struct dirent *entry = NULL;
     DIR *dir = opendir(basePath);
 
     if (dir != NULL) // It's a directory
     {
-        while ((entity = readdir(dir)) != NULL)
+        while ((entry = readdir(dir)) != NULL)
         {
             // NOTE: Skipping '.' (current dir) and '..' (parent dir) filepaths
-            if ((strcmp(entity->d_name, ".") != 0) && (strcmp(entity->d_name, "..") != 0))
+            if ((strcmp(entry->d_name, ".") != 0) && (strcmp(entry->d_name, "..") != 0))
             {
                 // Construct new path from our base path
                 #if defined(_WIN32)
-                    int pathLength = snprintf(path, MAX_FILEPATH_LENGTH, "%s\\%s", basePath, entity->d_name);
+                    int pathLength = snprintf(path, MAX_FILEPATH_LENGTH, "%s\\%s", basePath, entry->d_name);
                 #else
-                    int pathLength = snprintf(path, MAX_FILEPATH_LENGTH, "%s/%s", basePath, entity->d_name);
+                    int pathLength = snprintf(path, MAX_FILEPATH_LENGTH, "%s/%s", basePath, entry->d_name);
                 #endif
                 // Don't add to count if path too long
                 if ((pathLength < 0) || (pathLength >= MAX_FILEPATH_LENGTH))
@@ -4400,20 +4400,20 @@ static void ScanDirectoryFiles(const char *basePath, FilePathList *files, const 
     char path[MAX_FILEPATH_LENGTH] = { 0 };
     memset(path, 0, MAX_FILEPATH_LENGTH);
 
-    struct dirent *dp = NULL;
+    struct dirent *entry = NULL;
     DIR *dir = opendir(basePath);
 
     if (dir != NULL)
     {
-        while (((dp = readdir(dir)) != NULL) && (files->count < expectedFileCount))
+        while (((entry = readdir(dir)) != NULL) && (files->count < expectedFileCount))
         {
-            if ((strcmp(dp->d_name, ".") != 0) && (strcmp(dp->d_name, "..") != 0))
+            if ((strcmp(entry->d_name, ".") != 0) && (strcmp(entry->d_name, "..") != 0))
             {
                 // Construct new path from our base path
             #if defined(_WIN32)
-                int pathLength = snprintf(path, MAX_FILEPATH_LENGTH, "%s\\%s", basePath, dp->d_name);
+                int pathLength = snprintf(path, MAX_FILEPATH_LENGTH, "%s\\%s", basePath, entry->d_name);
             #else
-                int pathLength = snprintf(path, MAX_FILEPATH_LENGTH, "%s/%s", basePath, dp->d_name);
+                int pathLength = snprintf(path, MAX_FILEPATH_LENGTH, "%s/%s", basePath, entry->d_name);
             #endif
 
                 if ((pathLength < 0) || (pathLength >= MAX_FILEPATH_LENGTH))
