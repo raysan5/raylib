@@ -1449,6 +1449,7 @@ Music LoadMusicStream(const char *fileName)
         {
             music.ctxType = MUSIC_AUDIO_FLAC;
             music.ctxData = ctxFlac;
+            // Forcing conversion to 16bit sample size
             music.stream = LoadAudioStream(ctxFlac->sampleRate, 16, ctxFlac->channels);
             music.frameCount = (unsigned int)ctxFlac->totalPCMFrameCount;
             music.looping = true;   // Looping enabled by default
@@ -1554,10 +1555,11 @@ Music LoadMusicStreamFromMemory(const char *fileType, const unsigned char *data,
         {
             music.ctxType = MUSIC_AUDIO_WAV;
             music.ctxData = ctxWav;
-            int sampleSize = (ctxWav->bitsPerSample == 32)? 32 : 16;   // UpdateMusicStream() decodes WAV to f32 or s16
+            // NOTE: Only support f32 or s16, formats decoded by UpdateMusicStream()
+            int sampleSize = (ctxWav->bitsPerSample == 32)? 32 : 16
             music.stream = LoadAudioStream(ctxWav->sampleRate, sampleSize, ctxWav->channels);
             music.frameCount = (unsigned int)ctxWav->totalPCMFrameCount;
-            music.looping = true;   // Looping enabled by default
+            music.looping = true;
             musicLoaded = true;
         }
         else
@@ -1577,20 +1579,17 @@ Music LoadMusicStreamFromMemory(const char *fileType, const unsigned char *data,
         {
             music.ctxType = MUSIC_AUDIO_OGG;
             music.ctxData = ctxOgg;
-            stb_vorbis_info info = stb_vorbis_get_info((stb_vorbis *)music.ctxData);  // Get Ogg file info
+            stb_vorbis_info oggInfo = stb_vorbis_get_info((stb_vorbis *)music.ctxData);  // Get Ogg file info
 
-            // OGG bit rate defaults to 16 bit, it's enough for compressed format
-            music.stream = LoadAudioStream(info.sample_rate, 16, info.channels);
+            // NOTE: OGG bit rate defaults to 16 bit, it's enough for compressed format
+            music.stream = LoadAudioStream(oggInfo.sample_rate, 16, oggInfo.channels);
 
             // WARNING: It seems this function returns length in frames, not samples, so multiply by channels
             music.frameCount = stb_vorbis_stream_length_in_samples((stb_vorbis *)music.ctxData);
-            music.looping = true;   // Looping enabled by default
+            music.looping = true;
             musicLoaded = true;
         }
-        else
-        {
-            stb_vorbis_close(ctxOgg);
-        }
+        else stb_vorbis_close(ctxOgg);
     }
 #endif
 #if SUPPORT_FILEFORMAT_MP3
@@ -1605,7 +1604,7 @@ Music LoadMusicStreamFromMemory(const char *fileType, const unsigned char *data,
             music.ctxData = ctxMp3;
             music.stream = LoadAudioStream(ctxMp3->sampleRate, 32, ctxMp3->channels);
             music.frameCount = (unsigned int)drmp3_get_pcm_frame_count(ctxMp3);
-            music.looping = true;   // Looping enabled by default
+            music.looping = true;
             musicLoaded = true;
         }
         else
@@ -1619,24 +1618,19 @@ Music LoadMusicStreamFromMemory(const char *fileType, const unsigned char *data,
     else if ((strcmp(fileType, ".qoa") == 0) || (strcmp(fileType, ".QOA") == 0))
     {
         qoaplay_desc *ctxQoa = NULL;
-        if ((data != NULL) && (dataSize > 0))
-        {
-            ctxQoa = qoaplay_open_memory(data, dataSize);
-        }
+        ctxQoa = qoaplay_open_memory(data, dataSize);
 
         if (ctxQoa != NULL)
         {
             music.ctxType = MUSIC_AUDIO_QOA;
             music.ctxData = ctxQoa;
 
-            // NOTE: Loading samples are 32bit float normalized data, so,
-            // configure the output audio stream to also use float 32bit
+            // NOTE: QOA samples are 32bit float normalized data
             music.stream = LoadAudioStream(ctxQoa->info.samplerate, 32, ctxQoa->info.channels);
             music.frameCount = ctxQoa->info.samples;
-            music.looping = true;   // Looping enabled by default
+            music.looping = true;
             musicLoaded = true;
         }
-        else{} //No uninit required
     }
 #endif
 #if SUPPORT_FILEFORMAT_FLAC
@@ -1648,15 +1642,13 @@ Music LoadMusicStreamFromMemory(const char *fileType, const unsigned char *data,
         {
             music.ctxType = MUSIC_AUDIO_FLAC;
             music.ctxData = ctxFlac;
+            // NOTE: Forcing conversion to 16bit sample size
             music.stream = LoadAudioStream(ctxFlac->sampleRate, 16, ctxFlac->channels);
             music.frameCount = (unsigned int)ctxFlac->totalPCMFrameCount;
-            music.looping = true;   // Looping enabled by default
+            music.looping = true;
             musicLoaded = true;
         }
-        else
-        {
-            drflac_free(ctxFlac, NULL);
-        }
+        else drflac_free(ctxFlac, NULL);
     }
 #endif
 #if SUPPORT_FILEFORMAT_XM
@@ -1900,8 +1892,8 @@ void UpdateMusicStream(Music music)
     // Check both sub-buffers to check if they require refilling
     for (int i = 0; i < 2; i++)
     {
-        unsigned int framesLeft = music.frameCount - music.stream.buffer->framesProcessed;  // Frames left to be processed
-        unsigned int framesToStream = 0;                 // Total frames to be streamed
+        unsigned int framesToStream = 0; // Total frames to be streamed
+        unsigned int framesLeft = music.frameCount - music.stream.buffer->framesProcessed; // Frames left to be processed
 
         if ((framesLeft >= subBufferSizeInFrames) || music.looping) framesToStream = subBufferSizeInFrames;
         else framesToStream = framesLeft;
@@ -1909,7 +1901,8 @@ void UpdateMusicStream(Music music)
         if (framesToStream == 0)
         {
             // Check if both buffers have been processed
-            if (music.stream.buffer->isSubBufferProcessed[0] && music.stream.buffer->isSubBufferProcessed[1])
+            if (music.stream.buffer->isSubBufferProcessed[0] && 
+                music.stream.buffer->isSubBufferProcessed[1])
             {
                 ma_mutex_unlock(&AUDIO.System.lock);
                 StopMusicStream(music);
@@ -1928,7 +1921,7 @@ void UpdateMusicStream(Music music)
         switch (music.ctxType)
         {
         #if SUPPORT_FILEFORMAT_WAV
-            case MUSIC_AUDIO_WAV:
+            case MUSIC_AUDIO_WAV:   // Sample format supported: s16, f32
             {
                 if (music.stream.sampleSize == 16)
                 {
@@ -1955,7 +1948,7 @@ void UpdateMusicStream(Music music)
             } break;
         #endif
         #if SUPPORT_FILEFORMAT_OGG
-            case MUSIC_AUDIO_OGG:
+            case MUSIC_AUDIO_OGG:   // Sample format supported: s16
             {
                 while (true)
                 {
@@ -1968,7 +1961,7 @@ void UpdateMusicStream(Music music)
             } break;
         #endif
         #if SUPPORT_FILEFORMAT_MP3
-            case MUSIC_AUDIO_MP3:
+            case MUSIC_AUDIO_MP3:   // Sample format supported: f32
             {
                 while (true)
                 {
@@ -1981,7 +1974,7 @@ void UpdateMusicStream(Music music)
             } break;
         #endif
         #if SUPPORT_FILEFORMAT_QOA
-            case MUSIC_AUDIO_QOA:
+            case MUSIC_AUDIO_QOA:   // Sample format supported: f32
             {
                 unsigned int frameCountRead = qoaplay_decode((qoaplay_desc *)music.ctxData, (float *)AUDIO.System.pcmBuffer, framesToStream);
                 frameCountReadTotal += frameCountRead;
@@ -1998,7 +1991,7 @@ void UpdateMusicStream(Music music)
             } break;
         #endif
         #if SUPPORT_FILEFORMAT_FLAC
-            case MUSIC_AUDIO_FLAC:
+            case MUSIC_AUDIO_FLAC:  // Sample format supported: s16
             {
                 while (true)
                 {
@@ -2011,7 +2004,7 @@ void UpdateMusicStream(Music music)
             } break;
         #endif
         #if SUPPORT_FILEFORMAT_XM
-            case MUSIC_MODULE_XM:
+            case MUSIC_MODULE_XM:   // Sample format supported: f32
             {
                 // NOTE: Internally considering 2 channels generation, so sampleCount/2
                 if (AUDIO_DEVICE_FORMAT == ma_format_f32) jar_xm_generate_samples((jar_xm_context_t *)music.ctxData, (float *)AUDIO.System.pcmBuffer, framesToStream);
@@ -2022,7 +2015,7 @@ void UpdateMusicStream(Music music)
             } break;
         #endif
         #if SUPPORT_FILEFORMAT_MOD
-            case MUSIC_MODULE_MOD:
+            case MUSIC_MODULE_MOD:  // Sample format supported: s16
             {
                 // NOTE: 3rd parameter (nbsample) specify the number of stereo 16bits samples desired, so sampleCount/2
                 jar_mod_fillbuffer((jar_mod_context_t *)music.ctxData, (short *)AUDIO.System.pcmBuffer, framesToStream, 0);
@@ -2105,7 +2098,12 @@ AudioStream LoadAudioStream(unsigned int sampleRate, unsigned int sampleSize, un
     stream.sampleSize = sampleSize;
     stream.channels = channels;
 
-    ma_format formatIn = ((stream.sampleSize == 8)? ma_format_u8 : ((stream.sampleSize == 16)? ma_format_s16 : ma_format_f32));
+    // Supported input sample sizes: u8, s16, f32
+    // NOTE: Sample data is converted to desired formatIn in LoadAudioBuffer()
+    ma_format formatIn = ma_format_s16; // Default conversion
+    if (stream.sampleSize == 8) formatIn = ma_format_u8
+    else if (stream.sampleSize == 16) formatIn = ma_format_s16;
+    else if (stream.sampleSize == 32) formatIn = ma_format_f32;
 
     // The size of a streaming buffer must be at least double the size of a period
     unsigned int periodSize = AUDIO.System.device.playback.internalPeriodSizeInFrames;
