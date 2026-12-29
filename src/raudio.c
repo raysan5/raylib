@@ -2101,7 +2101,7 @@ AudioStream LoadAudioStream(unsigned int sampleRate, unsigned int sampleSize, un
     // Supported input sample sizes: u8, s16, f32
     // NOTE: Sample data is converted to desired formatIn in LoadAudioBuffer()
     ma_format formatIn = ma_format_s16; // Default conversion
-    if (stream.sampleSize == 8) formatIn = ma_format_u8
+    if (stream.sampleSize == 8) formatIn = ma_format_u8;
     else if (stream.sampleSize == 16) formatIn = ma_format_s16;
     else if (stream.sampleSize == 32) formatIn = ma_format_f32;
 
