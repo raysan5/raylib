@@ -1556,7 +1556,7 @@ Music LoadMusicStreamFromMemory(const char *fileType, const unsigned char *data,
             music.ctxType = MUSIC_AUDIO_WAV;
             music.ctxData = ctxWav;
             // NOTE: Only support f32 or s16, formats decoded by UpdateMusicStream()
-            int sampleSize = (ctxWav->bitsPerSample == 32)? 32 : 16
+            int sampleSize = (ctxWav->bitsPerSample == 32)? 32 : 16;
             music.stream = LoadAudioStream(ctxWav->sampleRate, sampleSize, ctxWav->channels);
             music.frameCount = (unsigned int)ctxWav->totalPCMFrameCount;
             music.looping = true;
