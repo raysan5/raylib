@@ -416,15 +416,13 @@ Font LoadFontFromImage(Image image, Color key, int firstChar)
 
     Font font = GetFontDefault();
 
-    int charSpacing = 0;
-    int lineSpacing = 0;
+    if (!IsImageValid(image) || (image.format >= PIXELFORMAT_COMPRESSED_DXT1_RGB)) return font;
 
-    // Allocate a temporal arrays for glyphs data measures,
-    // once the actual number of glyphs is obtained, copy data to a sized array
-    int tempCharValues[MAX_GLYPHS_FROM_IMAGE] = { 0 };
-    Rectangle tempCharRecs[MAX_GLYPHS_FROM_IMAGE] = { 0 };
+    // Check the size of the RGBA image used for glyph extraction
+    if (GetPixelDataSize(image.width, image.height, PIXELFORMAT_UNCOMPRESSED_R8G8B8A8) == 0) return font;
 
     Color *pixels = LoadImageColors(image);
+    if (pixels == NULL) return font;
 
     // Parse image data to get charSpacing and lineSpacing
     int x = 0;
@@ -436,58 +434,51 @@ Font LoadFontFromImage(Image image, Color key, int firstChar)
             if (!COLOR_EQUAL(pixels[y*image.width + x], key)) break;
         }
 
-        if (!COLOR_EQUAL(pixels[y*image.width + x], key)) break;
+        if (x < image.width) break;
     }
 
     // Security check
-    if ((x == 0) || (y == 0))
+    if ((y == image.height) || (x == 0) || (y == 0))
     {
         UnloadImageColors(pixels);
         return font;
     }
 
-    charSpacing = x;
-    lineSpacing = y;
+    int charSpacing = x;
+    int lineSpacing = y;
 
-    int charHeight = 0;
-    int j = 0;
+    while ((y < image.height) && !COLOR_EQUAL(pixels[y*image.width + charSpacing], key)) y++;
+    int charHeight = y - lineSpacing;
 
-    while (((lineSpacing + j) < image.height) &&
-        !COLOR_EQUAL(pixels[(lineSpacing + j)*image.width + charSpacing], key)) j++;
+    // Allocate a temporal array for glyphs data measures,
+    // once the actual number of glyphs is obtained, copy data to a sized array
+    Rectangle tempCharRecs[MAX_GLYPHS_FROM_IMAGE] = { 0 };
 
-    charHeight = j;
-
-    // Check array values to get characters: value, x, y, w, h
+    // Check array values to get characters: x, y, w, h
     int index = 0;
-    int lineToRead = 0;
-    int xPosToRead = charSpacing;
 
     // Parse image data to get rectangle sizes
-    while ((lineSpacing + lineToRead*(charHeight + lineSpacing)) < image.height)
+    for (y = lineSpacing; y < image.height; y += charHeight + lineSpacing)
     {
-        while ((xPosToRead < image.width) &&
-              !COLOR_EQUAL((pixels[(lineSpacing + (charHeight+lineSpacing)*lineToRead)*image.width + xPosToRead]), key))
+        const Color *row = &pixels[y*image.width];
+        x = charSpacing;
+
+        while ((x < image.width) && !COLOR_EQUAL(row[x], key))
         {
-            tempCharValues[index] = firstChar + index;
+            // Check the remaining height only for rows containing glyphs
+            if ((index >= MAX_GLYPHS_FROM_IMAGE) || (charHeight > image.height - y))
+            {
+                UnloadImageColors(pixels);
+                return font;
+            }
 
-            tempCharRecs[index].x = (float)xPosToRead;
-            tempCharRecs[index].y = (float)(lineSpacing + lineToRead*(charHeight + lineSpacing));
-            tempCharRecs[index].height = (float)charHeight;
+            int startX = x;
+            while ((x < image.width) && !COLOR_EQUAL(row[x], key)) x++;
 
-            int charWidth = 0;
-
-            while (((xPosToRead + charWidth) < image.width) &&
-                  !COLOR_EQUAL(pixels[(lineSpacing + (charHeight + lineSpacing)*lineToRead)*image.width + xPosToRead + charWidth], key)) charWidth++;
-
-            tempCharRecs[index].width = (float)charWidth;
-
+            tempCharRecs[index] = (Rectangle){ (float)startX, (float)y, (float)(x - startX), (float)charHeight };
             index++;
-
-            xPosToRead += (charWidth + charSpacing);
+            x += charSpacing;
         }
-
-        lineToRead++;
-        xPosToRead = charSpacing;
     }
 
     // NOTE: Key color borders need to be removed from image to avoid weird
@@ -508,14 +499,13 @@ Font LoadFontFromImage(Image image, Color key, int firstChar)
     font.glyphCount = index;
     font.glyphPadding = 0;
 
-    // Populate tempCharValues and tempCharsRecs with glyphs data
-    // Move temp data to sized charValues and charRecs arrays
+    // Populate font.glyphs and font.recs with glyphs data
     font.glyphs = (GlyphInfo *)RL_CALLOC(font.glyphCount, sizeof(GlyphInfo));
     font.recs = (Rectangle *)RL_CALLOC(font.glyphCount, sizeof(Rectangle));
 
     for (int i = 0; i < font.glyphCount; i++)
     {
-        font.glyphs[i].value = tempCharValues[i];
+        font.glyphs[i].value = firstChar + i;
 
         // Get character rectangle in the font atlas texture
         font.recs[i] = tempCharRecs[i];
