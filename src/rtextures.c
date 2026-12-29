@@ -520,7 +520,7 @@ Image LoadImageFromMemory(const char *fileType, const unsigned char *fileData, i
         if (bng_info(fileData, dataSize, &width, &height))
         {
             unsigned int pixelSizeCap = width*height*4;
-            unsigned int scratchSize = bng_decode_scratch(width, height);
+            unsigned int scratchSize = (unsigned int)bng_decode_scratch(width, height);
 
             image.data = RL_CALLOC(pixelSizeCap, 1);
             void *scratch = RL_CALLOC(scratchSize, 1);
@@ -757,7 +757,7 @@ bool ExportImage(Image image, const char *fileName)
     {
         // Allocate BNG output data and scratch buffers
         unsigned int bngSizeCap = BNG_MAX_ENCODED(image.width, image.height);
-        unsigned int scratchSize = bng_encode_scratch(image.width, image.height);
+        unsigned int scratchSize = (unsigned int)bng_encode_scratch(image.width, image.height);
 
         unsigned char *bngData = (unsigned char *)RL_CALLOC(bngSizeCap, 1);
         void *scratch = RL_CALLOC(scratchSize, 1);
@@ -775,7 +775,7 @@ bool ExportImage(Image image, const char *fileName)
             ((unsigned char *)imCopy.data)[i*4 + 2] = r;
         }
         
-        unsigned int bngDataSize = bng_encode(imCopy.data, imCopy.width, imCopy.height, imCopy.width*4, bngData, bngSizeCap, scratch, scratchSize);
+        unsigned int bngDataSize = (unsigned int)bng_encode(imCopy.data, imCopy.width, imCopy.height, imCopy.width*4, bngData, bngSizeCap, scratch, scratchSize);
         
         if (bngDataSize > 0) result = SaveFileData(fileName, bngData, bngDataSize);
         
