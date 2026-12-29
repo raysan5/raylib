@@ -59,7 +59,7 @@
 
 #include <stdlib.h>         // Required for: malloc(), free()
 #include <stdio.h>          // Required for: vsprintf(), snprintf()
-#include <string.h>         // Required for: strcmp(), strstr(), strncpy(), sscanf() [Used in LoadBMFont()]
+#include <string.h>         // Required for: memset(), memcpy(), strstr(), strncpy(), sscanf() [Used in LoadBMFont()]
 #include <stdarg.h>         // Required for: va_list, va_start(), vsprintf(), va_end() [Used in TextFormat()]
 #include <ctype.h>          // Required for: toupper(), tolower() [Used in TextToUpper(), TextToLower()]
 
@@ -1755,14 +1755,19 @@ int TextCopy(char *dst, const char *src)
 }
 
 // Check if two text strings are equal
-// REQUIRES: strcmp()
 bool TextIsEqual(const char *text1, const char *text2)
 {
     bool result = false;
-
+    
     if ((text1 != NULL) && (text2 != NULL))
     {
-        if (strcmp(text1, text2) == 0) result = true;
+        while ((*text1 != '\0') && (*text1 == *text2))
+        {
+            text1++;
+            text2++;
+        }
+
+        if (*text1 == *text2) result = true;
     }
 
     return result;
@@ -2672,7 +2677,7 @@ static int GetLine(const char *origin, char *buffer, int maxLength)
 
 #if SUPPORT_FILEFORMAT_FNT
 // Load a BMFont file (AngelCode font file)
-// REQUIRES: strstr(), sscanf(), strrchr(), memcpy()
+// REQUIRES: strstr(), sscanf(), memcpy()
 static Font LoadBMFont(const char *fileName)
 {
     #define MAX_BUFFER_SIZE       256
