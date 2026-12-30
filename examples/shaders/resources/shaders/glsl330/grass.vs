@@ -9,7 +9,9 @@ uniform mat4 mvp;
 uniform float time;
 uniform vec4 rootColor;
 
-out vec3 fragColor;
+// Inputs of the default fragment shader
+out vec2 fragTexCoord;
+out vec4 fragColor;
 
 void main()
 {
@@ -29,7 +31,8 @@ void main()
     float light = 0.45 + 0.75*max(dot(vertexNormal, lightDir), 0.0);
 
     // Dark roots look like shadows between the blades
-    fragColor = mix(rootColor.rgb, vertexColor.rgb*light, height);
+    fragColor = vec4(mix(rootColor.rgb, vertexColor.rgb*light, height), 1.0);
+    fragTexCoord = vertexTexCoord;
 
     gl_Position = mvp*vec4(position, 1.0);
 }

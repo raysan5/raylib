@@ -9,7 +9,8 @@
 *
 *   The mesh is generated once on the CPU, the vertex shader adds the wind and lighting
 *
-*   NOTE: This example requires shader support (OpenGL 2.1, 3.3 or ES 2.0)
+*   NOTE: This example requires raylib OpenGL 3.3 or ES2 versions for shaders support,
+*         OpenGL 1.1 does not support shaders, recompile raylib to OpenGL 3.3 version
 *
 *   Example originally created with raylib 6.5-dev, last time updated with raylib 6.5-dev
 *
@@ -24,7 +25,15 @@
 
 #include "raylib.h"
 #include "raymath.h"
-#include "rlgl.h"       // OpenGL version and backface culling
+#include "rlgl.h"       // Backface culling
+
+#include <stddef.h>     // Required for: NULL
+
+#if defined(PLATFORM_DESKTOP)
+    #define GLSL_VERSION            330
+#else   // PLATFORM_ANDROID, PLATFORM_WEB
+    #define GLSL_VERSION            100
+#endif
 
 #define BLADE_COUNT   30000
 #define TUFT_COUNT    500       // Fewer tufts are bigger and easier to see
@@ -55,12 +64,8 @@ int main(void)
     camera.fovy = 45.0f;
     camera.projection = CAMERA_PERSPECTIVE;
 
-    int glslVersion = 330;
-    if (rlGetVersion() == RL_OPENGL_21) glslVersion = 120;
-    if ((rlGetVersion() == RL_OPENGL_ES_20) || (rlGetVersion() == RL_OPENGL_ES_30)) glslVersion = 100;
-
-    Shader shader = LoadShader(TextFormat("resources/shaders/glsl%i/grass.vs", glslVersion),
-                               TextFormat("resources/shaders/glsl%i/grass.fs", glslVersion));
+    // Colors are calculated in the vertex shader, so the default fragment shader is enough
+    Shader shader = LoadShader(TextFormat("resources/shaders/glsl%i/grass.vs", GLSL_VERSION), NULL);
     int timeLoc = GetShaderLocation(shader, "time");
 
     // Roots use the same color as the ground, so blades seem to grow out of it

@@ -1490,8 +1490,7 @@ shaders/shaders_gerstner_waves: shaders/shaders_gerstner_waves.c
 
 shaders/shaders_grass_rendering: shaders/shaders_grass_rendering.c
 	$(CC) -o $@$(EXT) $< $(CFLAGS) $(INCLUDE_PATHS) $(LDFLAGS) $(LDLIBS) -D$(PLATFORM) \
-    --preload-file shaders/resources/shaders/glsl100/grass.vs@resources/shaders/glsl100/grass.vs \
-    --preload-file shaders/resources/shaders/glsl100/grass.fs@resources/shaders/glsl100/grass.fs
+    --preload-file shaders/resources/shaders/glsl100/grass.vs@resources/shaders/glsl100/grass.vs
 
 shaders/shaders_hot_reloading: shaders/shaders_hot_reloading.c
 	$(CC) -o $@$(EXT) $< $(CFLAGS) $(INCLUDE_PATHS) $(LDFLAGS) $(LDLIBS) -D$(PLATFORM) \
