@@ -7,7 +7,8 @@
 *   Update a plane's positions and normals on the CPU. Press SPACE to compare
 *   Gerstner waves with the same waves moving only up and down.
 *
-*   NOTE: This example requires shader support (OpenGL 2.1, 3.3 or ES 2.0).
+*   NOTE: This example requires raylib OpenGL 3.3 or ES2 versions for shaders support,
+*         OpenGL 1.1 does not support shaders, recompile raylib to OpenGL 3.3 version
 *
 *   Example originally created with raylib 6.5-dev, last time updated with raylib 6.5-dev
 *
@@ -23,6 +24,12 @@
 #include "raylib.h"
 #include "raymath.h"
 #include "rlgl.h"       // Default mesh buffer indices
+
+#if defined(PLATFORM_DESKTOP)
+    #define GLSL_VERSION            330
+#else   // PLATFORM_ANDROID, PLATFORM_WEB
+    #define GLSL_VERSION            100
+#endif
 
 #define PLANE_WIDTH   44.0f
 #define PLANE_LENGTH  32.0f
@@ -57,12 +64,8 @@ int main(void)
     camera.fovy = 45.0f;
     camera.projection = CAMERA_PERSPECTIVE;
 
-    int glslVersion = 330;
-    if (rlGetVersion() == RL_OPENGL_21) glslVersion = 120;
-    if ((rlGetVersion() == RL_OPENGL_ES_20) || (rlGetVersion() == RL_OPENGL_ES_30)) glslVersion = 100;
-
-    Shader shader = LoadShader(TextFormat("resources/shaders/glsl%i/lighting.vs", glslVersion),
-                               TextFormat("resources/shaders/glsl%i/gerstner.fs", glslVersion));
+    Shader shader = LoadShader(TextFormat("resources/shaders/glsl%i/lighting.vs", GLSL_VERSION),
+                               TextFormat("resources/shaders/glsl%i/gerstner.fs", GLSL_VERSION));
     SetShaderValue(shader, GetShaderLocation(shader, "viewPos"), &camera.position, SHADER_UNIFORM_VEC3);
 
     Model water = LoadModelFromMesh(GenMeshPlane(PLANE_WIDTH, PLANE_LENGTH, 256, 192));
