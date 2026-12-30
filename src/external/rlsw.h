@@ -1247,13 +1247,6 @@ static SW_INLINE int sw_clamp_int(int v, int min, int max)
     return v;
 }
 
-static SW_INLINE int sw_clamp(float v, float min, float max)
-{
-    if (v < min) return min;
-    if (v > max) return max;
-    return v;
-}
-
 static SW_INLINE float sw_saturate(float x)
 {
     union { float f; uint32_t u; } fb;
@@ -3259,7 +3252,8 @@ static const sw_raster_quad_f SW_RASTER_QUAD_TABLE[] = {
 //-------------------------------------------------------------------------------------------
 #define SW_RASTER_LINE_STATE_MASK SW_FLAGS(COLOR_INTERP, DEPTH_TEST, BLEND)
 
-// NOTE: Forward declared for SW_RASTER_LINE_THIN
+// NOTE: Forward declarations for SW_RASTER_LINE
+static bool sw_line_in_diamond(int x, int y);
 static void sw_line_clip_steps(int pos, int inc, int min, int max, int *start, int *end);
 
 #define SW_RASTER_LINE_STATES NONE
@@ -3674,15 +3668,24 @@ static bool sw_line_clip(sw_vertex_t *v0, sw_vertex_t *v1)
     return true;
 }
 
+// Check if a line endpoint (24.8 fixed point) is inside its pixel diamond
+// REF: https://registry.khronos.org/OpenGL/specs/gl/glspec11.pdf (3.4.1 Basic Line Segment Rasterization)
+static bool sw_line_in_diamond(int x, int y)
+{
+    int dx = x - (((x - 1) >> 8)*256 + 128);
+    int dy = y - (((y - 1) >> 8)*256 + 128);
+    int dist = abs(dx) + abs(dy);
+
+    return (dist < 128) || ((dist == 128) && (dx > 0));
+}
+
 // Reduce the line steps [start, end) to those inside [min, max), 'pos' and 'inc' are 16.16 fixed point
 static void sw_line_clip_steps(int pos, int inc, int min, int max, int *start, int *end)
 {
     if ((*start >= *end) || (min >= max)) { *end = *start; return; }
 
-    // NOTE: Positions in (-1, 0) are truncated to pixel 0
-    int one = 1 << 16;
-    int lower = (min > 0)? min*one : (1 - one);
-    int upper = max*one;
+    int lower = min*65536;
+    int upper = max*65536;
 
     int first = pos + inc*(*start);
     int last = pos + inc*(*end - 1);
@@ -3725,13 +3728,6 @@ static bool sw_line_clip_and_project(sw_vertex_t *v0, sw_vertex_t *v1)
     // Convert NDC coordinates to screen space
     sw_project_ndc_to_screen(v0->position);
     sw_project_ndc_to_screen(v1->position);
-
-    // NDC +1.0 projects to exactly (width + 0.5f), which truncates out of bounds
-    // The clamp is at most 0.5px on a boundary endpoint, it's visually imperceptible
-    v0->position[0] = sw_clamp(v0->position[0], 0.0f, (float)(RLSW.colorBuffer->width  - 1) + 0.5f);
-    v0->position[1] = sw_clamp(v0->position[1], 0.0f, (float)(RLSW.colorBuffer->height - 1) + 0.5f);
-    v1->position[0] = sw_clamp(v1->position[0], 0.0f, (float)(RLSW.colorBuffer->width  - 1) + 0.5f);
-    v1->position[1] = sw_clamp(v1->position[1], 0.0f, (float)(RLSW.colorBuffer->height - 1) + 0.5f);
 
     return true;
 }
@@ -5930,47 +5926,58 @@ static void SW_RASTER_QUAD(const sw_vertex_t *a, const sw_vertex_t *b,
 #ifdef SW_RASTER_LINE_STATES
 
 #define SW_RASTER_LINE_FLAGS SW_FLAGS(SW_RASTER_LINE_STATES)
-#define SW_RASTER_LINE_THIN  SW_CONCATX(sw_raster_line_thin_, SW_NAME(SW_RASTER_LINE_STATES))
 #define SW_RASTER_LINE       SW_CONCATX(sw_raster_line_, SW_NAME(SW_RASTER_LINE_STATES))
 
-// Renders a single-pixel-wide line; internal building block for SW_RASTER_LINE
-static void SW_RASTER_LINE_THIN(const sw_vertex_t *v0, const sw_vertex_t *v1)
+static void SW_RASTER_LINE(const sw_vertex_t *v0, const sw_vertex_t *v1)
 {
-    // Convert from pixel-center convention (n+0.5) to pixel-origin convention (n)
-    float x0 = v0->position[0] - 0.5f;
-    float y0 = v0->position[1] - 0.5f;
-    float x1 = v1->position[0] - 0.5f;
-    float y1 = v1->position[1] - 0.5f;
-
-    float dx = x1 - x0;
-    float dy = y1 - y0;
+    // Snap window coordinates to 1/256 pixel
+    int x0 = (int)floorf((v0->position[0] - 0.5f)*256.0f + 0.5f);
+    int y0 = (int)floorf((v0->position[1] - 0.5f)*256.0f + 0.5f);
+    int x1 = (int)floorf((v1->position[0] - 0.5f)*256.0f + 0.5f);
+    int y1 = (int)floorf((v1->position[1] - 0.5f)*256.0f + 0.5f);
 
     // Compute dominant axis (one pixel per step)
-    bool xMajor = (fabsf(dx) > fabsf(dy));
-    float majorPos = xMajor? x0 : y0;
-    float majorDelta = xMajor? dx : dy;
-    float steps = fabsf(majorDelta);
-    if (steps < 1.0f) return;
+    bool xMajor = (abs(x1 - x0) >= abs(y1 - y0));
+    int major0 = xMajor? x0 : y0;
+    int major1 = xMajor? x1 : y1;
+    int minor0 = xMajor? y0 : x0;
+    int minor1 = xMajor? y1 : x1;
+    int majorInc = (major1 >= major0)? 1 : -1;
 
-    // Compute first pixel and subpixel offset
-    float majorFloor = floorf(majorPos);
-    float majorFract = majorPos - majorFloor;
-    int majorInc = (majorDelta >= 0.0f)? 1 : -1;
-    int majorStart = (int)majorFloor + ((majorInc > 0)? 1 : 0);
-    float substep = (majorInc > 0)? (1.0f - majorFract) : majorFract;
+    // Wide lines are replicated along the minor axis, centered on the line
+    int width = (RLSW.lineWidth > 1.0f)? (int)RLSW.lineWidth : 1;
+    int minorShift = (width - 1)*128;
+    minor0 -= minorShift;
+    minor1 -= minorShift;
+    if (xMajor) { y0 -= minorShift; y1 -= minorShift; }
+    else { x0 -= minorShift; x1 -= minorShift; }
+
+    // Get first and last pixels whose center is crossed by the line
+    int majorStart = (majorInc > 0)? ((major0 + 127) >> 8) : ((major0 - 129) >> 8);
+    int majorEnd = (majorInc > 0)? ((major1 - 129) >> 8) : ((major1 + 127) >> 8);
+
+    // Add the first pixel if the line starts inside its diamond, remove the last one if the line ends inside it
+    if (sw_line_in_diamond(x0, y0)) majorStart = (major0 - 1) >> 8;
+    if (sw_line_in_diamond(x1, y1)) majorEnd = ((major1 - 1) >> 8) - majorInc;
+
+    int numSteps = (majorEnd - majorStart)*majorInc + 1;
+    if (numSteps <= 0) return;
 
     // Line setup, independent of pipeline state
-    float stepRcp = sw_rcp(steps);
-    float minorDelta = (xMajor? dy : dx)*stepRcp;
-    float minorPos = (xMajor? y0 : x0) + minorDelta*substep;
+    float deltaRcp = sw_rcp((float)(major1 - major0));
+    float slope = (float)(minor1 - minor0)*deltaRcp;
+    float offset = (float)(majorStart*256 + 128 - major0);
 
     // NOTE: 16.16 fixed point, covered pixels do not depend on the starting step
-    int minorInc = (int)(minorDelta*65536.0f);
-    int minorStart = (int)(minorPos*65536.0f);
-    int fbWidth = RLSW.colorBuffer->width;
-    int fbHeight = RLSW.colorBuffer->height;
+    int minorInc = (int)floorf(slope*65536.0f + 0.5f)*majorInc;
+    int minorStart = minor0*256 + (int)floorf(slope*offset*256.0f + 0.5f);
+
+    // Lines passing exactly between two pixels are resolved as in OpenGL spec (offset of half a subpixel)
+    minorStart += (xMajor && (slope > 0.0f))? 128 : -128;
 
     // Get renderable area
+    int fbWidth = RLSW.colorBuffer->width;
+    int fbHeight = RLSW.colorBuffer->height;
     int xMin = 0, xMax = fbWidth;
     int yMin = 0, yMax = fbHeight;
     if (RLSW.userState & SW_STATE_SCISSOR_TEST)
@@ -5981,130 +5988,97 @@ static void SW_RASTER_LINE_THIN(const sw_vertex_t *v0, const sw_vertex_t *v1)
         yMax = sw_clamp_int(RLSW.scMax[1], 0, fbHeight);
     }
 
-    int numSteps = (int)(steps - substep) + 1;
-
-    // Get visible steps
     int majorMin = xMajor? xMin : yMin;
     int majorMax = xMajor? xMax : yMax;
-    int start = (majorInc > 0)? (majorMin - majorStart) : (majorStart - majorMax + 1);
-    int end = (majorInc > 0)? (majorMax - majorStart) : (majorStart - majorMin + 1);
-    if (start < 0) start = 0;
-    if (end > numSteps) end = numSteps;
-    sw_line_clip_steps(minorStart, minorInc, xMajor? yMin : xMin, xMajor? yMax : xMax, &start, &end);
+    int minorMin = xMajor? yMin : xMin;
+    int minorMax = xMajor? yMax : xMax;
+
+    // Get visible steps along the major axis
+    int majorFirst = (majorInc > 0)? (majorMin - majorStart) : (majorStart - majorMax + 1);
+    int majorLast = (majorInc > 0)? (majorMax - majorStart) : (majorStart - majorMin + 1);
+    if (majorFirst < 0) majorFirst = 0;
+    if (majorLast > numSteps) majorLast = numSteps;
 
     // Compute framebuffer offsets
     int majorStride = xMajor? majorInc : majorInc*fbWidth;
     int minorStride = xMajor? fbWidth : 1;
-    int majorOffset = (xMajor? majorStart : majorStart*fbWidth) + start*majorStride;
-    int minor = minorStart + minorInc*start;
+    int majorBase = xMajor? majorStart : majorStart*fbWidth;
+
+#if (SW_RASTER_LINE_FLAGS) & (SW_STATE_DEPTH_TEST | SW_STATE_COLOR_INTERP)
+    // Compute interpolation factor at the first pixel center and its increment
+    float tStart = offset*deltaRcp;
+    float tInc = fabsf(deltaRcp)*256.0f;
+#endif
 
     uint8_t *cPixels = RLSW.colorBuffer->pixels;
 #if (SW_RASTER_LINE_FLAGS) & SW_STATE_DEPTH_TEST
     uint8_t *dPixels = RLSW.depthBuffer->pixels;
-    float zInc = (v1->position[2] - v0->position[2])*stepRcp;
-    float z = v0->position[2] + zInc*(substep + (float)start);
+    float zDelta = v1->position[2] - v0->position[2];
 #endif
 #if (SW_RASTER_LINE_FLAGS) & SW_STATE_COLOR_INTERP
-    float cInc[4], srcColor[4];
-    SW_VEC_OP(cInc[i] = (v1->color[i] - v0->color[i])*stepRcp, i, 4);
-    SW_VEC_OP(srcColor[i] = v0->color[i] + cInc[i]*(substep + (float)start), i, 4);
+    float cDelta[4], srcColor[4];
+    SW_VEC_OP(cDelta[i] = v1->color[i] - v0->color[i], i, 4);
 #else
     // Flat: constant across the whole line, computed once for the whole loop
     const float *srcColor = v0->color;
 #endif
 
-    for (int i = start; i < end; i++)
+    for (int line = 0; line < width; line++, minorStart += 65536)
     {
-        // Fixed point to int, truncated towards zero
-        int minorPixel = (minor + ((minor >> 31) & 0xFFFF)) >> 16;
-        int baseOffset = majorOffset + minorPixel*minorStride;
-        uint8_t *cPtr = cPixels + baseOffset*SW_FRAMEBUFFER_COLOR_SIZE;
-    #if (SW_RASTER_LINE_FLAGS) & SW_STATE_DEPTH_TEST
-        uint8_t *dPtr = dPixels + baseOffset*SW_FRAMEBUFFER_DEPTH_SIZE;
+        // Get visible steps along the minor axis
+        int start = majorFirst;
+        int end = majorLast;
+        sw_line_clip_steps(minorStart, minorInc, minorMin, minorMax, &start, &end);
+        if (start >= end) continue;
 
-        // TODO: Implement different depth funcs?
-        float depth = SW_FRAMEBUFFER_DEPTH_GET(dPtr, 0);
-        if (z <= depth)
-        {
-            // TODO: Implement depth mask
-            SW_FRAMEBUFFER_DEPTH_SET(dPtr, z, 0);
+        int majorOffset = majorBase + start*majorStride;
+        int minor = minorStart + minorInc*start;
+    #if (SW_RASTER_LINE_FLAGS) & (SW_STATE_DEPTH_TEST | SW_STATE_COLOR_INTERP)
+        float t = tStart + tInc*(float)start;
     #endif
 
-        #if (SW_RASTER_LINE_FLAGS) & SW_STATE_BLEND
-            float dstColor[4];
-            SW_FRAMEBUFFER_COLOR_GET(dstColor, cPtr, 0);
-            RLSW.blendFunc(dstColor, srcColor);
-            SW_FRAMEBUFFER_COLOR_SET(cPtr, dstColor, 0);
-        #else
-            SW_FRAMEBUFFER_COLOR_SET(cPtr, srcColor, 0);
+        for (int i = start; i < end; i++)
+        {
+            int baseOffset = majorOffset + (minor >> 16)*minorStride;
+            uint8_t *cPtr = cPixels + baseOffset*SW_FRAMEBUFFER_COLOR_SIZE;
+        #if (SW_RASTER_LINE_FLAGS) & (SW_STATE_DEPTH_TEST | SW_STATE_COLOR_INTERP)
+            float ti = sw_saturate(t);  // First and last pixel centers can be outside the line
+        #endif
+        #if (SW_RASTER_LINE_FLAGS) & SW_STATE_DEPTH_TEST
+            uint8_t *dPtr = dPixels + baseOffset*SW_FRAMEBUFFER_DEPTH_SIZE;
+            float z = v0->position[2] + zDelta*ti;
+
+            // TODO: Implement different depth funcs?
+            float depth = SW_FRAMEBUFFER_DEPTH_GET(dPtr, 0);
+            if (z <= depth)
+            {
+                // TODO: Implement depth mask
+                SW_FRAMEBUFFER_DEPTH_SET(dPtr, z, 0);
         #endif
 
-    #if (SW_RASTER_LINE_FLAGS) & SW_STATE_DEPTH_TEST
-        }
-    #endif
+            #if (SW_RASTER_LINE_FLAGS) & SW_STATE_COLOR_INTERP
+                SW_VEC_OP(srcColor[i] = v0->color[i] + cDelta[i]*ti, i, 4);
+            #endif
 
-        // Advance unconditionally: depth test only guards the write above
-        majorOffset += majorStride;
-        minor += minorInc;
-    #if (SW_RASTER_LINE_FLAGS) & SW_STATE_DEPTH_TEST
-        z += zInc;
-    #endif
-    #if (SW_RASTER_LINE_FLAGS) & SW_STATE_COLOR_INTERP
-        SW_VEC_OP(srcColor[i] += cInc[i], i, 4);
-    #endif
-    }
-}
+            #if (SW_RASTER_LINE_FLAGS) & SW_STATE_BLEND
+                float dstColor[4];
+                SW_FRAMEBUFFER_COLOR_GET(dstColor, cPtr, 0);
+                RLSW.blendFunc(dstColor, srcColor);
+                SW_FRAMEBUFFER_COLOR_SET(cPtr, dstColor, 0);
+            #else
+                SW_FRAMEBUFFER_COLOR_SET(cPtr, srcColor, 0);
+            #endif
 
-static void SW_RASTER_LINE(const sw_vertex_t *v0, const sw_vertex_t *v1)
-{
-    if (RLSW.lineWidth < 2.0f)
-    {
-        SW_RASTER_LINE_THIN(v0, v1);
-        return;
-    }
+        #if (SW_RASTER_LINE_FLAGS) & SW_STATE_DEPTH_TEST
+            }
+        #endif
 
-    sw_vertex_t tv0, tv1;
-
-    int x0 = (int)v0->position[0];
-    int y0 = (int)v0->position[1];
-    int x1 = (int)v1->position[0];
-    int y1 = (int)v1->position[1];
-
-    int dx = x1 - x0;
-    int dy = y1 - y0;
-
-    SW_RASTER_LINE_THIN(v0, v1);
-
-    if ((dx != 0) && (abs(dy/dx) < 1))
-    {
-        int wy = (int)((RLSW.lineWidth - 1.0f)*abs(dx)/sqrtf(dx*dx + dy*dy));
-        wy >>= 1;
-        for (int i = 1; i <= wy; i++)
-        {
-            tv0 = *v0, tv1 = *v1;
-            tv0.position[1] -= i;
-            tv1.position[1] -= i;
-            SW_RASTER_LINE_THIN(&tv0, &tv1);
-            tv0 = *v0, tv1 = *v1;
-            tv0.position[1] += i;
-            tv1.position[1] += i;
-            SW_RASTER_LINE_THIN(&tv0, &tv1);
-        }
-    }
-    else if (dy != 0)
-    {
-        int wx = (int)((RLSW.lineWidth - 1.0f)*abs(dy)/sqrtf(dx*dx + dy*dy));
-        wx >>= 1;
-        for (int i = 1; i <= wx; i++)
-        {
-            tv0 = *v0, tv1 = *v1;
-            tv0.position[0] -= i;
-            tv1.position[0] -= i;
-            SW_RASTER_LINE_THIN(&tv0, &tv1);
-            tv0 = *v0, tv1 = *v1;
-            tv0.position[0] += i;
-            tv1.position[0] += i;
-            SW_RASTER_LINE_THIN(&tv0, &tv1);
+            // Advance unconditionally: depth test only guards the write above
+            majorOffset += majorStride;
+            minor += minorInc;
+        #if (SW_RASTER_LINE_FLAGS) & (SW_STATE_DEPTH_TEST | SW_STATE_COLOR_INTERP)
+            t += tInc;
+        #endif
         }
     }
 }
