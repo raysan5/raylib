@@ -34,16 +34,13 @@ int main(void)
 
     // Load all GIF animation frames into a single Image
     // NOTE: GIF data is always loaded as RGBA (32bit) by default
-    // NOTE: Frames are just appended one after another in image.data memory
-    Image imScarfyAnim = LoadImageAnim("resources/scarfy_run.gif", &animFrames);
+    Image *imScarfyAnim = LoadImageArray("resources/scarfy_run.gif", &animFrames);
 
     // Load texture from image
     // NOTE: We will update this texture when required with next frame data
-    // WARNING: It's not recommended to use this technique for sprites animation,
-    // use spritesheets instead, like illustrated in textures_sprite_anim example
-    Texture2D texScarfyAnim = LoadTextureFromImage(imScarfyAnim);
-
-    unsigned int nextFrameDataOffset = 0;  // Current byte offset to next frame in image.data
+    // WARNING: It's not recommended to use images array for sprites animation,
+    // use a spritesheets instead, check example: textures_sprite_anim
+    Texture2D texScarfyAnim = LoadTextureFromImage(imScarfyAnim[0]);
 
     int currentAnimFrame = 0;       // Current animation frame to load and draw
     int frameDelay = 8;             // Frame delay to switch between animation frames
@@ -65,12 +62,9 @@ int main(void)
             currentAnimFrame++;
             if (currentAnimFrame >= animFrames) currentAnimFrame = 0;
 
-            // Get memory offset position for next frame data in image.data
-            nextFrameDataOffset = imScarfyAnim.width*imScarfyAnim.height*4*currentAnimFrame;
-
-            // Update GPU texture data with next frame image data
+            // Update GPU texture data with next image frame data
             // WARNING: Data size (frame size) and pixel format must match already created texture
-            UpdateTexture(texScarfyAnim, ((unsigned char *)imScarfyAnim.data) + nextFrameDataOffset);
+            UpdateTexture(texScarfyAnim, ((unsigned char *)imScarfyAnim[currentAnimFrame].data));
 
             frameCounter = 0;
         }
@@ -91,7 +85,6 @@ int main(void)
 
             DrawText(TextFormat("TOTAL GIF FRAMES:  %02i", animFrames), 50, 30, 20, LIGHTGRAY);
             DrawText(TextFormat("CURRENT FRAME: %02i", currentAnimFrame), 50, 60, 20, GRAY);
-            DrawText(TextFormat("CURRENT FRAME IMAGE.DATA OFFSET: %02i", nextFrameDataOffset), 50, 90, 20, GRAY);
 
             DrawText("FRAMES DELAY: ", 100, 305, 10, DARKGRAY);
             DrawText(TextFormat("%02i frames", frameDelay), 620, 305, 10, DARKGRAY);
@@ -114,7 +107,7 @@ int main(void)
     // De-Initialization
     //--------------------------------------------------------------------------------------
     UnloadTexture(texScarfyAnim);   // Unload texture
-    UnloadImage(imScarfyAnim);      // Unload image (contains all frames)
+    UnloadImageArray(imScarfyAnim, animFrames); // Unload images array
 
     CloseWindow();                  // Close window and OpenGL context
     //--------------------------------------------------------------------------------------
