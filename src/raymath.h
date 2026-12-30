@@ -2809,6 +2809,45 @@ RMAPI void MatrixDecompose(Matrix mat, Vector3 *translation, Quaternion *rotatio
         shear[2] /= scl.z; // Correct YZ shear
     }
 
+    // Complete an orthonormal basis if one or more scale components are zero,
+    // otherwise the zero column makes the rotation matrix singular and
+    // QuaternionFromMatrix() produces a non-unit, invalid quaternion.
+    int validX = (scl.x > eps);
+    int validY = (scl.y > eps);
+    int validZ = (scl.z > eps);
+    int validCount = validX + validY + validZ;
+
+    if (validCount == 2)
+    {
+        if (!validX) matColumns[0] = Vector3CrossProduct(matColumns[1], matColumns[2]);
+        else if (!validY) matColumns[1] = Vector3CrossProduct(matColumns[2], matColumns[0]);
+        else matColumns[2] = Vector3CrossProduct(matColumns[0], matColumns[1]);
+    }
+    else if (validCount == 1)
+    {
+        if (validX)
+        {
+            matColumns[1] = Vector3Normalize(Vector3Perpendicular(matColumns[0]));
+            matColumns[2] = Vector3CrossProduct(matColumns[0], matColumns[1]);
+        }
+        else if (validY)
+        {
+            matColumns[2] = Vector3Normalize(Vector3Perpendicular(matColumns[1]));
+            matColumns[0] = Vector3CrossProduct(matColumns[1], matColumns[2]);
+        }
+        else
+        {
+            matColumns[0] = Vector3Normalize(Vector3Perpendicular(matColumns[2]));
+            matColumns[1] = Vector3CrossProduct(matColumns[2], matColumns[0]);
+        }
+    }
+    else if (validCount == 0)
+    {
+        matColumns[0].x = 1.0f; matColumns[0].y = 0.0f; matColumns[0].z = 0.0f;
+        matColumns[1].x = 0.0f; matColumns[1].y = 1.0f; matColumns[1].z = 0.0f;
+        matColumns[2].x = 0.0f; matColumns[2].y = 0.0f; matColumns[2].z = 1.0f;
+    }
+
     // matColumns are now orthonormal in O(3). Now ensure its in SO(3) by enforcing det = 1
     if (Vector3DotProduct(matColumns[0], Vector3CrossProduct(matColumns[1], matColumns[2])) < 0)
     {
