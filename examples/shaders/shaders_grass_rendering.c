@@ -85,9 +85,9 @@ int main(void)
         //----------------------------------------------------------------------------------
         if (IsKeyPressed(KEY_SPACE)) useTufts = !useTufts;
 
-        //Slow camera orbit
-        const float orbit_speed = 0.1f;
-        camera.position = Vector3RotateByAxisAngle(camera.position, camera.up, orbit_speed*GetFrameTime());
+        // Slow camera orbit
+        const float orbitSpeed = 0.1f;
+        camera.position = Vector3RotateByAxisAngle(camera.position, camera.up, orbitSpeed*GetFrameTime());
 
         float time = (float)GetTime();
         SetShaderValue(shader, timeLoc, &time, SHADER_UNIFORM_FLOAT);
