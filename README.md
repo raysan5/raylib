@@ -151,7 +151,7 @@ contributors
 ------------
 
 <a href="https://github.com/raysan5/raylib/graphs/contributors">
-  <img src="https://contrib.rocks/image?repo=raysan5/raylib&max=800&columns=24&anon=0" />
+  <img src="https://contrib.rocks/image?repo=raysan5/raylib&max=1000&columns=24&anon=0" />
 </a>
 
 license

@@ -1029,14 +1029,14 @@ bool IsSoundValid(Sound sound)
 void UnloadWave(Wave wave)
 {
     RL_FREE(wave.data);
-    //TRACELOG(LOG_INFO, "WAVE: Unloaded wave data from RAM");
+    TRACELOG(LOG_INFO, "WAVE: Unloaded wave data from RAM");
 }
 
 // Unload sound
 void UnloadSound(Sound sound)
 {
     UnloadAudioBuffer(sound.stream.buffer);
-    //TRACELOG(LOG_INFO, "SOUND: Unloaded sound data from RAM");
+    TRACELOG(LOG_INFO, "SOUND: Unloaded sound data from RAM");
 }
 
 void UnloadSoundAlias(Sound alias)
