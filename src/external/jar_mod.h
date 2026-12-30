@@ -137,7 +137,7 @@ typedef struct {
 // HxCMod Internal structures
 //
 typedef struct {
-    char*   sampdata;
+    signed char*   sampdata;
     muint   sampnum;
     muint   length;
     muint   reppnt;
@@ -167,7 +167,7 @@ typedef struct {
 
 typedef struct {
     module  song;
-    char*   sampledata[31];
+    signed char*   sampledata[31];
     note*   patterndata[128];
 
     mulong  playrate;
@@ -436,7 +436,7 @@ static void worknote( note * nptr, channel * cptr, char t, jar_mod_context_t * m
 
         if( period || sample )
         {
-            cptr->sampdata = (char *) mod->sampledata[cptr->sampnum];
+            cptr->sampdata = (signed char *) mod->sampledata[cptr->sampnum];
             cptr->length = mod->song.samples[cptr->sampnum].length;
             cptr->reppnt = mod->song.samples[cptr->sampnum].reppnt;
             cptr->replen = mod->song.samples[cptr->sampnum].replen;
@@ -1194,7 +1194,7 @@ static bool jar_mod_load( jar_mod_context_t * modctx, void * mod_data, int mod_d
 
                 if (sptr->length == 0) continue;
 
-                modctx->sampledata[i] = (char*)modmemory;
+                modctx->sampledata[i] = (signed char*)modmemory;
                 modmemory += sptr->length;
 
                 if (sptr->replen + sptr->reppnt > sptr->length)
