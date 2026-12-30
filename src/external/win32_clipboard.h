@@ -249,30 +249,29 @@ unsigned char *Win32GetClipboardImageData(int *width, int *height, unsigned int 
                     GlobalUnlock(clipHandle);
                     CloseClipboard();
 
-                    TRACELOG(LOG_INFO, "Clipboad image acquired successfully");
+                    TRACELOG(LOG_INFO, "CLIPBOARD: Image data acquired successfully");
                     //------------------------------------------------------------------------
                 }
                 else
                 {
-                    TRACELOG(LOG_WARNING, "Clipboard data is not supported (>2GB?)");
+                    TRACELOG(LOG_WARNING, "CLIPBOARD: Image data size not supported (>2GB)");
                     GlobalUnlock(clipHandle);
                     CloseClipboard();
                 }
             }
             else
             {
-                TRACELOG(LOG_WARNING, "Clipboard data failed to be locked");
+                TRACELOG(LOG_WARNING, "CLIPBOARD: Data retrival failed to be locked");
                 GlobalUnlock(clipHandle);
                 CloseClipboard();
             }
         }
         else
         {
-            TRACELOG(LOG_WARNING, "Clipboard data is not an image");
+            TRACELOG(LOG_WARNING, "CLIPBOARD: Contained data is not an image");
             CloseClipboard();
         }
     }
-    else TRACELOG(LOG_WARNING, "Clipboard can not be opened");
 
     return bmpData;
 }
@@ -319,7 +318,7 @@ static int GetPixelDataOffset(BITMAPINFOHEADER bih)
             // If (bih.biCompression == BI_RGB) no need to be offset more
 
             if (bih.biCompression == BI_BITFIELDS) offset += 3*rgbaSize;
-            else if (bih.biCompression == BI_ALPHABITFIELDS) offset += 4 * rgbaSize; // Not widely supported, but valid
+            else if (bih.biCompression == BI_ALPHABITFIELDS) offset += 4*rgbaSize; // Not widely supported, but valid
         }
     }
 
@@ -329,11 +328,8 @@ static int GetPixelDataOffset(BITMAPINFOHEADER bih)
     // If biClrUsed is nonzero and the biBitCount member is less than 16
     // the biClrUsed member specifies the actual number of colors
     if (bih.biClrUsed > 0) offset += bih.biClrUsed*rgbaSize;
-    else
-    {
-        if (bih.biBitCount < 16) offset = offset + (rgbaSize << bih.biBitCount);
-    }
+    else if (bih.biBitCount < 16) offset = offset + (rgbaSize << bih.biBitCount);
 
-    return bih.biSize + offset;
+    return (bih.biSize + offset);
 }
 #endif // WIN32_CLIPBOARD_IMPLEMENTATION
