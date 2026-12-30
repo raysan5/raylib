@@ -68,7 +68,7 @@
 #include "rlgl.h"               // OpenGL abstraction layer to multiple versions
 
 #include <stdlib.h>             // Required for: malloc(), calloc(), free()
-#include <string.h>             // Required for: strlen() [Used in ImageTextEx()], strcmp() [Used in LoadImageFromMemory()/LoadImageAnimFromMemory()/ExportImageToMemory()]
+#include <string.h>             // Required for: strlen() [Used in ImageTextEx()], strcmp() [Used in LoadImageFromMemory()/LoadImageArrayFromMemory()/ExportImageToMemory()]
 #include <math.h>               // Required for: fabsf() [Used in DrawTextureRec()]
 #include <stdio.h>              // Required for: sprintf() [Used in ExportImageAsCode()]
 
@@ -340,87 +340,93 @@ Image LoadImageRaw(const char *fileName, int width, int height, int format, int 
     return image;
 }
 
-// Load animated image data
-//  - Image.data buffer includes all frames: [image#0][image#1][image#2][...]
-//  - Number of frames is returned through 'frames' parameter
-//  - All frames are returned in RGBA format
-//  - Frames delay data is discarded
+// Load images sequence
+// NOTE: Supported file formats for image array: .gif, .ico, .icns
 // NOTE: Dependant on [rcore]: LoadFileData(), UnloadFileData(), IsFileExtension()
-Image LoadImageAnim(const char *fileName, int *frames)
+// WARNING: For GIF images, frames delay data is discarded 
+Image *LoadImageArray(const char *fileName, int *count)
 {
-    Image image = { 0 };
-    int frameCount = 0;
+    Image *images = NULL;
+    
+    int dataSize = 0;
+    unsigned char *fileData = LoadFileData(fileName, &dataSize);
+    
+    images = LoadImageArrayFromMemory(GetFileExtension(fileName), fileData, dataSize, count);
+    
+    UnloadFileData(fileData);
 
-#if SUPPORT_FILEFORMAT_GIF
-    if (IsFileExtension(fileName, ".gif"))
-    {
-        int dataSize = 0;
-        unsigned char *fileData = LoadFileData(fileName, &dataSize);
-
-        if (fileData != NULL)
-        {
-            int comp = 0;
-            int *delays = NULL;
-            image.data = stbi_load_gif_from_memory(fileData, dataSize, &delays, &image.width, &image.height, &frameCount, &comp, 4);
-
-            image.mipmaps = 1;
-            image.format = PIXELFORMAT_UNCOMPRESSED_R8G8B8A8;
-
-            UnloadFileData(fileData);
-            RL_FREE(delays);        // NOTE: Frames delays are discarded
-        }
-    }
-#else
-    if (false) { }
-#endif
-    else
-    {
-        image = LoadImage(fileName);
-        frameCount = 1;
-    }
-
-    *frames = frameCount;
-    return image;
+    return images;
 }
 
 // Load animated image data from memory
-//  - Image.data buffer includes all frames: [image#0][image#1][image#2][...]
-//  - Number of frames is returned through 'frames' parameter
-//  - All frames are returned in RGBA format
-//  - Frames delay data is discarded
-Image LoadImageAnimFromMemory(const char *fileType, const unsigned char *fileData, int dataSize, int *frames)
+// TODO: Support additional image arrays: .ico, .icns, .apng
+Image *LoadImageArrayFromMemory(const char *fileType, const unsigned char *fileData, int dataSize, int *count)
 {
-    Image image = { 0 };
-    int frameCount = 0;
+    Image *images = NULL;
+    int imageCount = 0;
 
-    if ((fileType == NULL) || (fileData == NULL) || (dataSize == 0)) return image; // Security check
+    if ((fileType == NULL) || (fileData == NULL) || (dataSize == 0)) return images; // Security check
 
 #if SUPPORT_FILEFORMAT_GIF
     if ((strcmp(fileType, ".gif") == 0) || (strcmp(fileType, ".GIF") == 0))
     {
-        if (fileData != NULL)
+        int comp = 0;
+        int *delays = NULL;
+        int frameOffset = 0;
+        
+        Image imAllFrames = { 0 };
+        
+        // NOTE: Image data is converted to R8G8B8A8 (32bit)
+        imAllFrames.data = stbi_load_gif_from_memory(fileData, dataSize, &delays, &imAllFrames.width, &imAllFrames.height, &imageCount, &comp, 4);
+        imAllFrames.format = PIXELFORMAT_UNCOMPRESSED_R8G8B8A8;
+        imAllFrames.mipmaps = 1;
+        
+        RL_FREE(delays); // NOTE: Frame delays data is discarded
+        
+        images = (Image *)RL_CALLOC(imageCount, sizeof(Image));
+        
+        for (int i = 0, frameSize = imAllFrames.width*imAllFrames.height*4; i < imageCount; i++)
         {
-            int comp = 0;
-            int *delays = NULL;
-            image.data = stbi_load_gif_from_memory(fileData, dataSize, &delays, &image.width, &image.height, &frameCount, &comp, 4);
-
-            image.mipmaps = 1;
-            image.format = PIXELFORMAT_UNCOMPRESSED_R8G8B8A8;
-
-            RL_FREE(delays);        // NOTE: Frames delays are discarded
+            images[i].width = imAllFrames.width;
+            images[i].height = imAllFrames.height;
+            images[i].format = PIXELFORMAT_UNCOMPRESSED_R8G8B8A8;
+            images[i].mipmaps = 1;
+            
+            images[i].data = RL_CALLOC(frameSize, 1);
+            memcpy(images[i].data, ((unsigned char *)imAllFrames.data) + frameOffset, frameSize);
+            
+            frameOffset += frameSize;
         }
+        
+        UnloadImage(imAllFrames);
+    }
+#elif SUPPORT_FILEFORMAT_ICO
+    if ((strcmp(fileType, ".ico") == 0) || (strcmp(fileType, ".ICO") == 0))
+    {
+
+    }
+#elif SUPPORT_FILEFORMAT_ICNS
+    if ((strcmp(fileType, ".icns") == 0) || (strcmp(fileType, ".ICNS") == 0))
+    {
+
+    }
+#elif SUPPORT_FILEFORMAT_APNG
+    if ((strcmp(fileType, ".apng") == 0) || (strcmp(fileType, ".APNG") == 0))
+    {
+
     }
 #else
     if (false) { }
 #endif
     else
     {
-        image = LoadImageFromMemory(fileType, fileData, dataSize);
-        frameCount = 1;
+        images = (Image *)RL_CALLOC(1, sizeof(Image));
+        images[0] = LoadImageFromMemory(fileType, fileData, dataSize);
+        imageCount = 1;
     }
 
-    *frames = frameCount;
-    return image;
+    *count = imageCount;
+    return images;
 }
 
 // Load image from memory buffer, fileType refers to extension: i.e. ".png"
@@ -675,6 +681,14 @@ bool IsImageValid(Image image)
 void UnloadImage(Image image)
 {
     RL_FREE(image.data);
+}
+
+// Unload image sequence
+void UnloadImageArray(Image *images, int count)
+{
+    for (int i = 0; i < count; i++) UnloadImage(images[i]);
+    
+    RL_FREE(images);
 }
 
 // Export image data to file
