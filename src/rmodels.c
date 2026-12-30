@@ -5974,8 +5974,8 @@ static Model LoadGLTF(const char *fileName)
                                 model.meshes[meshIndex].normals = (float *)RL_CALLOC(attribute->count*3, sizeof(float));
 
                                 // Load data into a temp buffer to be converted to raylib data type
-                                char *temp = (char *)RL_CALLOC(attribute->count*3, sizeof(char));
-                                LOAD_ATTRIBUTE(attribute, 3, char, temp);
+                                signed char *temp = (signed char *)RL_CALLOC(attribute->count*3, sizeof(signed char));
+                                LOAD_ATTRIBUTE(attribute, 3, signed char, temp);
 
                                 // Convert data to raylib normal data type (float)
                                 for (unsigned int t = 0; t < attribute->count*3; t++) model.meshes[meshIndex].normals[t] = (float)temp[t];
