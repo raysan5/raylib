@@ -4201,22 +4201,6 @@
        ((type "int") (name "format"))
        ((type "int") (name "headerSize"))))
 
-    ((name "LoadImageAnim")
-     (description "Load image sequence from file (frames appended to image.data)")
-     (return-type "Image")
-     (params
-       ((type "const char *") (name "fileName"))
-       ((type "int *") (name "frames"))))
-
-    ((name "LoadImageAnimFromMemory")
-     (description "Load image sequence from memory buffer")
-     (return-type "Image")
-     (params
-       ((type "const char *") (name "fileType"))
-       ((type "const unsigned char *") (name "fileData"))
-       ((type "int") (name "dataSize"))
-       ((type "int *") (name "frames"))))
-
     ((name "LoadImageFromMemory")
      (description "Load image from memory buffer, fileType refers to extension: i.e. '.png'")
      (return-type "Image")
@@ -4224,6 +4208,22 @@
        ((type "const char *") (name "fileType"))
        ((type "const unsigned char *") (name "fileData"))
        ((type "int") (name "dataSize"))))
+
+    ((name "LoadImageArray")
+     (description "Load image sequence from file (.gif, .ico, .icns)")
+     (return-type "Image *")
+     (params
+       ((type "const char *") (name "fileName"))
+       ((type "int *") (name "count"))))
+
+    ((name "LoadImageArrayFromMemory")
+     (description "Load image sequence from memory buffer")
+     (return-type "Image *")
+     (params
+       ((type "const char *") (name "fileType"))
+       ((type "const unsigned char *") (name "fileData"))
+       ((type "int") (name "dataSize"))
+       ((type "int *") (name "count"))))
 
     ((name "LoadImageFromTexture")
      (description "Load image from GPU texture data")
@@ -4246,6 +4246,13 @@
      (return-type "void")
      (params
        ((type "Image") (name "image"))))
+
+    ((name "UnloadImageArray")
+     (description "Unload image sequence")
+     (return-type "void")
+     (params
+       ((type "Image *") (name "images"))
+       ((type "int") (name "count"))))
 
     ((name "ExportImage")
      (description "Export image data to file, returns true on success")

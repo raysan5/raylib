@@ -5634,26 +5634,6 @@ return {
       }
     },
     {
-      name = "LoadImageAnim",
-      description = "Load image sequence from file (frames appended to image.data)",
-      returnType = "Image",
-      params = {
-        {type = "const char *", name = "fileName"},
-        {type = "int *", name = "frames"}
-      }
-    },
-    {
-      name = "LoadImageAnimFromMemory",
-      description = "Load image sequence from memory buffer",
-      returnType = "Image",
-      params = {
-        {type = "const char *", name = "fileType"},
-        {type = "const unsigned char *", name = "fileData"},
-        {type = "int", name = "dataSize"},
-        {type = "int *", name = "frames"}
-      }
-    },
-    {
       name = "LoadImageFromMemory",
       description = "Load image from memory buffer, fileType refers to extension: i.e. '.png'",
       returnType = "Image",
@@ -5661,6 +5641,26 @@ return {
         {type = "const char *", name = "fileType"},
         {type = "const unsigned char *", name = "fileData"},
         {type = "int", name = "dataSize"}
+      }
+    },
+    {
+      name = "LoadImageArray",
+      description = "Load image sequence from file (.gif, .ico, .icns)",
+      returnType = "Image *",
+      params = {
+        {type = "const char *", name = "fileName"},
+        {type = "int *", name = "count"}
+      }
+    },
+    {
+      name = "LoadImageArrayFromMemory",
+      description = "Load image sequence from memory buffer",
+      returnType = "Image *",
+      params = {
+        {type = "const char *", name = "fileType"},
+        {type = "const unsigned char *", name = "fileData"},
+        {type = "int", name = "dataSize"},
+        {type = "int *", name = "count"}
       }
     },
     {
@@ -5690,6 +5690,15 @@ return {
       returnType = "void",
       params = {
         {type = "Image", name = "image"}
+      }
+    },
+    {
+      name = "UnloadImageArray",
+      description = "Unload image sequence",
+      returnType = "void",
+      params = {
+        {type = "Image *", name = "images"},
+        {type = "int", name = "count"}
       }
     },
     {
