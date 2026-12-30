@@ -960,11 +960,9 @@ Image GenImageGradientLinear(int width, int height, int direction, Color start, 
         for (int j = 0; j < height; j++)
         {
             // Calculate the relative position of the pixel along the gradient direction
-            float pos = (startingPos + (i*cosDir + j*sinDir))/maxPosValue;
+            float pos = (maxPosValue > 0.0f)? (startingPos + (i*cosDir + j*sinDir))/maxPosValue : 0.0f;
 
-            float factor = pos;
-            factor = (factor > 1.0f)? 1.0f : factor;  // Clamp to [-1,1]
-            factor = (factor < -1.0f)? -1.0f : factor;  // Clamp to [-1,1]
+            float factor = (pos > -1.0f)? ((pos < 1.0f)? pos : 1.0f) : -1.0f;  // Clamp to [-1,1]
             factor = factor/2.0f + 0.5f;
 
             // Generate the color for this pixel
@@ -1497,10 +1495,14 @@ void ImageFormat(Image *image, int newFormat)
 
                     for (int i = 0; i < image->width*image->height; i++)
                     {
-                        r = (unsigned char)(round(pixels[i].x*15.0f));
-                        g = (unsigned char)(round(pixels[i].y*15.0f));
-                        b = (unsigned char)(round(pixels[i].z*15.0f));
-                        a = (unsigned char)(round(pixels[i].w*15.0f));
+                        float fx = (pixels[i].x > 0.0f)? ((pixels[i].x < 1.0f)? pixels[i].x : 1.0f) : 0.0f;
+                        float fy = (pixels[i].y > 0.0f)? ((pixels[i].y < 1.0f)? pixels[i].y : 1.0f) : 0.0f;
+                        float fz = (pixels[i].z > 0.0f)? ((pixels[i].z < 1.0f)? pixels[i].z : 1.0f) : 0.0f;
+                        float fw = (pixels[i].w > 0.0f)? ((pixels[i].w < 1.0f)? pixels[i].w : 1.0f) : 0.0f;
+                        r = (unsigned char)(roundf(fx*15.0f));
+                        g = (unsigned char)(roundf(fy*15.0f));
+                        b = (unsigned char)(roundf(fz*15.0f));
+                        a = (unsigned char)(roundf(fw*15.0f));
 
                         ((unsigned short *)image->data)[i] = (unsigned short)r << 12 | (unsigned short)g << 8 | (unsigned short)b << 4 | (unsigned short)a;
                     }
