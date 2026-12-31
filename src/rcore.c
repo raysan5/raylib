@@ -3669,69 +3669,69 @@ AutomationEventList LoadAutomationEventList(const char *fileName)
     {
         // Load automation events file (binary)
         /*
-        //int dataSize = 0;
-        //unsigned char *data = LoadFileData(fileName, &dataSize);
+        int dataSize = 0;
+        unsigned char *fileData = LoadFileData(fileName, &dataSize);
 
-        FILE *raeFile = fopen(fileName, "rb");
-        unsigned char fileId[4] = { 0 };
-
-        fread(fileId, 1, 4, raeFile);
-
-        if ((fileId[0] == 'r') && (fileId[1] == 'A') && (fileId[2] == 'E') && (fileId[1] == ' '))
+        if ((dataSize > 4) && 
+            (fileData[0] == 'r') && 
+            (fileData[1] == 'A') && 
+            (fileData[2] == 'E') && 
+            (fileData[3] == ' '))
         {
-            fread(&eventCount, sizeof(int), 1, raeFile);
-            TRACELOG(LOG_WARNING, "Events loaded: %i\n", eventCount);
-            fread(events, sizeof(AutomationEvent), eventCount, raeFile);
+            unsigned char *fileDataPtr = fileData + 4;
+            list.count = ((unsigned int *)fileDataPtr)[0];
+            fileDataPtr += sizeof(int);
+            
+            for (int i = 0; i < list.count; i++)
+            {
+                memcpy(&list.events[i], fileDataPtr, sizeof(AutomationEvent));
+                fileDataPtr += sizeof(AutomationEvent);
+                if ((fileDataPtr - fileData) > dataSize) { list.count = i; break; }
+            }
         }
 
-        fclose(raeFile);
+        UnloadFileData(fileData);
         */
 
         // Load events file (text)
-        //unsigned char *buffer = LoadFileText(fileName);
-        FILE *raeFile = fopen(fileName, "rt");
+        char *fileText = LoadFileText(fileName);
 
-        if (raeFile != NULL)
+        if (fileText != NULL)
         {
+            int lineCount = 0;
+            char **lines = LoadTextLines(fileText, &lineCount);
+            UnloadFileText(fileText);
+            
             unsigned int counter = 0;
-            char buffer[256] = { 0 };
             char eventDesc[64] = { 0 };
 
-            char *result = fgets(buffer, 256, raeFile);
-            if (result != buffer) TRACELOG(LOG_WARNING, "AUTOMATION: [%s] Issue reading line to buffer", fileName);
-
-            while (!feof(raeFile))
+            for (int i = 0; i < lineCount; i++)
             {
-                switch (buffer[0])
+                switch (lines[i][0])
                 {
-                    case 'c': sscanf(buffer, "c %i", &list.count); break;
+                    case 'c': sscanf(lines[i], "c %i", &list.count); break;
                     case 'e':
                     {
                         if (counter < list.capacity)
                         {
-                            sscanf(buffer, "e %d %d %d %d %d %d %63[^\n]s", &list.events[counter].frame, &list.events[counter].type,
+                            sscanf(lines[i], "e %d %d %d %d %d %d %63[^\n]s", &list.events[counter].frame, &list.events[counter].type,
                                    &list.events[counter].params[0], &list.events[counter].params[1], &list.events[counter].params[2], &list.events[counter].params[3], eventDesc);
 
                             counter++;
                         }
-                        else TRACELOG(LOG_WARNING, "AUTOMATION: Event goes beyond automated list capacity (MAX: %u): %s", list.capacity, buffer);
+                        else TRACELOG(LOG_WARNING, "AUTOMATION: Event goes beyond automated list capacity (MAX: %u): %s", list.capacity, lines[i]);
                     } break;
                     default: break;
                 }
-
-                result = fgets(buffer, 256, raeFile);
-                if (result != buffer) TRACELOG(LOG_WARNING, "AUTOMATION: [%s] Issue reading line to buffer", fileName);
             }
+            
+            UnloadTextLines(lines, lineCount);
 
             if (counter != list.count)
             {
                 TRACELOG(LOG_WARNING, "AUTOMATION: Events read from file [%i] do not mach event count specified [%i]", counter, list.count);
                 list.count = counter;
             }
-
-            fclose(raeFile);
-
-            TRACELOG(LOG_INFO, "AUTOMATION: Events file loaded successfully");
         }
 
         TRACELOG(LOG_INFO, "AUTOMATION: Events loaded from file: %i", list.count);
