@@ -1473,6 +1473,27 @@ void PollInputEvents(void)
     }
     else glfwPollEvents(); // Poll input events: keyboard/mouse/window events (callbacks)
 
+#if defined(__APPLE__)
+    // NOTE: On macOS cursor enter event can be missed, so cursor is checked while it is not on screen,
+    // cursor position is checked first because GLFW_HOVERED is considerably slower
+    if (!CORE.Input.Mouse.cursorOnScreen && glfwGetWindowAttrib(platform.handle, GLFW_FOCUSED))
+    {
+        int width = 0;
+        int height = 0;
+        double mouseX = 0.0;
+        double mouseY = 0.0;
+        glfwGetWindowSize(platform.handle, &width, &height);
+        glfwGetCursorPos(platform.handle, &mouseX, &mouseY);
+
+        if ((mouseX >= 0) && (mouseY >= 0) && (mouseX < width) && (mouseY < height) &&
+            glfwGetWindowAttrib(platform.handle, GLFW_HOVERED))
+        {
+            MouseCursorPosCallback(platform.handle, mouseX, mouseY);
+            CORE.Input.Mouse.cursorOnScreen = true;
+        }
+    }
+#endif
+
     CORE.Window.shouldClose = glfwWindowShouldClose(platform.handle);
 
     // Reset close status for next frame

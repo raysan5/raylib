@@ -1656,6 +1656,7 @@ int InitPlatform(void)
     // Initialize input events system
     //----------------------------------------------------------------------------
     InitEvdevInput();   // Evdev inputs initialization
+    CORE.Input.Mouse.cursorOnScreen = true; // Cursor is confined to the screen
 
 #if SUPPORT_SSH_KEYBOARD_RPI
     InitKeyboard();     // Keyboard init (stdin)

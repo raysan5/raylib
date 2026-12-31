@@ -715,8 +715,7 @@ void InitWindow(int width, int height, const char *title)
     // NOTE: Some of them should already be 0
     CORE.Time.frameCounter = 0;
     CORE.Window.shouldClose = false;
-    CORE.Input.Mouse.cursorOnScreen = true;
-    
+
     // Initialize random seed
     // NOTE: Using time(NULL) or available timer source on embedded platforms
     // TODO: This platform-specific code shouldn't be here
