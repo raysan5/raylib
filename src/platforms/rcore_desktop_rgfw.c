@@ -1415,7 +1415,7 @@ void EnableCursor(void)
     SetMousePosition(CORE.Window.screen.width/2, CORE.Window.screen.height/2);
     ShowCursor();
 
-    CORE.Input.Mouse.cursorLocked = true;
+    CORE.Input.Mouse.cursorLocked = false;
 }
 
 // Disable cursor (lock cursor)
