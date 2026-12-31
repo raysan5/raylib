@@ -3065,15 +3065,15 @@ void ImageColorReplace(Image *image, Color color, Color replace)
     image->format = PIXELFORMAT_UNCOMPRESSED_R8G8B8A8;
 
     // Only convert back to original format if it supported alpha
-    if ((format == PIXELFORMAT_UNCOMPRESSED_R8G8B8) ||
-        (format == PIXELFORMAT_UNCOMPRESSED_R5G6B5) ||
-        (format == PIXELFORMAT_UNCOMPRESSED_GRAYSCALE) ||
-        (format == PIXELFORMAT_UNCOMPRESSED_R32G32B32) ||
-        (format == PIXELFORMAT_UNCOMPRESSED_R16G16B16) ||
-        (format == PIXELFORMAT_COMPRESSED_DXT1_RGB) ||
-        (format == PIXELFORMAT_COMPRESSED_ETC1_RGB) ||
-        (format == PIXELFORMAT_COMPRESSED_ETC2_RGB) ||
-        (format == PIXELFORMAT_COMPRESSED_PVRT_RGB)) ImageFormat(image, format);
+    if ((format != PIXELFORMAT_UNCOMPRESSED_R8G8B8) &&
+        (format != PIXELFORMAT_UNCOMPRESSED_R5G6B5) &&
+        (format != PIXELFORMAT_UNCOMPRESSED_GRAYSCALE) &&
+        (format != PIXELFORMAT_UNCOMPRESSED_R32G32B32) &&
+        (format != PIXELFORMAT_UNCOMPRESSED_R16G16B16) &&
+        (format != PIXELFORMAT_COMPRESSED_DXT1_RGB) &&
+        (format != PIXELFORMAT_COMPRESSED_ETC1_RGB) &&
+        (format != PIXELFORMAT_COMPRESSED_ETC2_RGB) &&
+        (format != PIXELFORMAT_COMPRESSED_PVRT_RGB)) ImageFormat(image, format);
 }
 
 // Load color data from image as a Color array (RGBA - 32bit)
