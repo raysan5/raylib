@@ -682,7 +682,7 @@
             <Param type="unsigned int" name="frames" desc="" />
         </Callback>
     </Callbacks>
-    <Functions count="620">
+    <Functions count="621">
         <Function name="InitWindow" retType="void" paramCount="3" desc="Initialize window and OpenGL context">
             <Param type="int" name="width" desc="" />
             <Param type="int" name="height" desc="" />
@@ -1837,20 +1837,20 @@
             <Param type="int" name="format" desc="" />
             <Param type="int" name="headerSize" desc="" />
         </Function>
-        <Function name="LoadImageAnim" retType="Image" paramCount="2" desc="Load image sequence from file (frames appended to image.data)">
-            <Param type="const char *" name="fileName" desc="" />
-            <Param type="int *" name="frames" desc="" />
-        </Function>
-        <Function name="LoadImageAnimFromMemory" retType="Image" paramCount="4" desc="Load image sequence from memory buffer">
-            <Param type="const char *" name="fileType" desc="" />
-            <Param type="const unsigned char *" name="fileData" desc="" />
-            <Param type="int" name="dataSize" desc="" />
-            <Param type="int *" name="frames" desc="" />
-        </Function>
         <Function name="LoadImageFromMemory" retType="Image" paramCount="3" desc="Load image from memory buffer, fileType refers to extension: i.e. '.png'">
             <Param type="const char *" name="fileType" desc="" />
             <Param type="const unsigned char *" name="fileData" desc="" />
             <Param type="int" name="dataSize" desc="" />
+        </Function>
+        <Function name="LoadImageArray" retType="Image *" paramCount="2" desc="Load image sequence from file (.gif, .ico, .icns)">
+            <Param type="const char *" name="fileName" desc="" />
+            <Param type="int *" name="count" desc="" />
+        </Function>
+        <Function name="LoadImageArrayFromMemory" retType="Image *" paramCount="4" desc="Load image sequence from memory buffer">
+            <Param type="const char *" name="fileType" desc="" />
+            <Param type="const unsigned char *" name="fileData" desc="" />
+            <Param type="int" name="dataSize" desc="" />
+            <Param type="int *" name="count" desc="" />
         </Function>
         <Function name="LoadImageFromTexture" retType="Image" paramCount="1" desc="Load image from GPU texture data">
             <Param type="Texture2D" name="texture" desc="" />
@@ -1862,6 +1862,10 @@
         </Function>
         <Function name="UnloadImage" retType="void" paramCount="1" desc="Unload image from CPU memory (RAM)">
             <Param type="Image" name="image" desc="" />
+        </Function>
+        <Function name="UnloadImageArray" retType="void" paramCount="2" desc="Unload image sequence">
+            <Param type="Image *" name="images" desc="" />
+            <Param type="int" name="count" desc="" />
         </Function>
         <Function name="ExportImage" retType="bool" paramCount="2" desc="Export image data to file, returns true on success">
             <Param type="Image" name="image" desc="" />
