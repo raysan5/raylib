@@ -52,7 +52,7 @@
 *       There is no need to do so when statically linking
 *
 *   VERSIONS HISTORY:
-*       1.2 (18-Mar-2026) Renamed library to `rltexgpu`
+*       1.2 (18-Mar-2027) Renamed library to `rltexgpu`
 *                         Improved usage as standalone library
 *                         Decouple logging and memory allocation from raylib
 *
@@ -65,7 +65,7 @@
 *
 *   LICENSE: zlib/libpng
 *
-*   Copyright (c) 2013-2026 Ramon Santamaria (@raysan5)
+*   Copyright (c) 2013-2027 Ramon Santamaria (@raysan5)
 *
 *   This software is provided "as-is", without any express or implied warranty. In no event
 *   will the authors be held liable for any damages arising from the use of this software.
