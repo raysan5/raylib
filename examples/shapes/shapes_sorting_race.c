@@ -42,14 +42,13 @@ typedef struct Sorter {
 //----------------------------------------------------------------------------------
 // Module Functions Declaration
 //----------------------------------------------------------------------------------
-static void StartRace(Sorter *sorters);                     // Shuffle values and record every sort
 static void BubbleSort(Sorter *sorter);
 static void ShellSort(Sorter *sorter);                      // As in "The C Programming Language" (Kernighan and Ritchie)
 static void QuickSort(Sorter *sorter, int left, int right); // Hoare partition
 
-static void RecordStep(Sorter *sorter, int a, int b);
-static int CompareValues(Sorter *sorter, int a, int b);     // Compare two values, recorded as one step
-static void SwapValues(int *values, int a, int b);
+// Both are recorded as one step
+static int CompareValues(Sorter *sorter, int valueA, int valueB);
+static void SwapValues(Sorter *sorter, int a, int b);
 
 //------------------------------------------------------------------------------------
 // Program main entry point
@@ -68,10 +67,9 @@ int main(void)
     sorters[1].name = "SHELL";
     sorters[2].name = "QUICK";
 
+    bool restart = true;
     bool finished = false;
     bool paused = false;
-
-    StartRace(sorters);
 
     SetTargetFPS(60);               // Set our game to run at 60 frames-per-second
     //--------------------------------------------------------------------------------------
@@ -83,8 +81,34 @@ int main(void)
         //----------------------------------------------------------------------------------
         if (IsKeyPressed(KEY_SPACE))
         {
-            if (finished) StartRace(sorters);
+            if (finished) restart = true;
             else paused = !paused;
+        }
+
+        if (restart)
+        {
+            int *sequence = LoadRandomSequence(VALUE_COUNT, 1, VALUE_COUNT);
+
+            for (int i = 0; i < SORTER_COUNT; i++)
+            {
+                sorters[i].stepCount = 0;
+                sorters[i].currentStep = 0;
+                for (int j = 0; j < VALUE_COUNT; j++) sorters[i].values[j] = sequence[j];
+            }
+
+            // Sort everything at once, recording the steps
+            BubbleSort(&sorters[0]);
+            ShellSort(&sorters[1]);
+            QuickSort(&sorters[2], 0, VALUE_COUNT - 1);
+
+            // Restore shuffled values, recorded steps are replayed on them
+            for (int i = 0; i < SORTER_COUNT; i++)
+            {
+                for (int j = 0; j < VALUE_COUNT; j++) sorters[i].values[j] = sequence[j];
+            }
+
+            UnloadRandomSequence(sequence);
+            restart = false;
         }
 
         if (!paused)
@@ -99,7 +123,9 @@ int main(void)
                 for (int s = 0; (s < STEPS_PER_FRAME) && (sorter->currentStep < sorter->stepCount); s++)
                 {
                     Step step = sorter->steps[sorter->currentStep];
-                    SwapValues(sorter->values, step.a, step.b);
+                    int temp = sorter->values[step.a];
+                    sorter->values[step.a] = sorter->values[step.b];
+                    sorter->values[step.b] = temp;
                     sorter->currentStep++;
                 }
 
@@ -151,31 +177,6 @@ int main(void)
 //----------------------------------------------------------------------------------
 // Module Functions Definition
 //----------------------------------------------------------------------------------
-// Shuffle values and record every sort
-static void StartRace(Sorter *sorters)
-{
-    int *sequence = LoadRandomSequence(VALUE_COUNT, 1, VALUE_COUNT);
-
-    for (int i = 0; i < SORTER_COUNT; i++)
-    {
-        sorters[i].stepCount = 0;
-        sorters[i].currentStep = 0;
-        for (int j = 0; j < VALUE_COUNT; j++) sorters[i].values[j] = sequence[j];
-    }
-
-    BubbleSort(&sorters[0]);
-    ShellSort(&sorters[1]);
-    QuickSort(&sorters[2], 0, VALUE_COUNT - 1);
-
-    // Restore shuffled values, recorded steps are replayed on them
-    for (int i = 0; i < SORTER_COUNT; i++)
-    {
-        for (int j = 0; j < VALUE_COUNT; j++) sorters[i].values[j] = sequence[j];
-    }
-
-    UnloadRandomSequence(sequence);
-}
-
 static void BubbleSort(Sorter *sorter)
 {
     for (int i = VALUE_COUNT - 1; i > 0; i--)
@@ -184,8 +185,7 @@ static void BubbleSort(Sorter *sorter)
         {
             if (CompareValues(sorter, sorter->values[j], sorter->values[j + 1]) > 0)
             {
-                RecordStep(sorter, j, j + 1);
-                SwapValues(sorter->values, j, j + 1);
+                SwapValues(sorter, j, j + 1);
             }
         }
     }
@@ -199,8 +199,7 @@ static void ShellSort(Sorter *sorter)
         {
             for (int j = i - gap; (j >= 0) && (CompareValues(sorter, sorter->values[j], sorter->values[j + gap]) > 0); j -= gap)
             {
-                RecordStep(sorter, j, j + gap);
-                SwapValues(sorter->values, j, j + gap);
+                SwapValues(sorter, j, j + gap);
             }
         }
     }
@@ -221,11 +220,7 @@ static void QuickSort(Sorter *sorter, int left, int right)
 
         if (i <= j)
         {
-            if (i < j)
-            {
-                RecordStep(sorter, i, j);
-                SwapValues(sorter->values, i, j);
-            }
+            if (i < j) SwapValues(sorter, i, j);
 
             i++;
             j--;
@@ -236,26 +231,20 @@ static void QuickSort(Sorter *sorter, int left, int right)
     QuickSort(sorter, i, right);
 }
 
-static void RecordStep(Sorter *sorter, int a, int b)
-{
-    if (sorter->stepCount < MAX_STEPS)
-    {
-        sorter->steps[sorter->stepCount] = (Step){ a, b };
-        sorter->stepCount++;
-    }
-}
-
 // Compare two values, recorded as one step
-static int CompareValues(Sorter *sorter, int a, int b)
+static int CompareValues(Sorter *sorter, int valueA, int valueB)
 {
-    RecordStep(sorter, 0, 0);
+    if (sorter->stepCount < MAX_STEPS) sorter->steps[sorter->stepCount++] = (Step){ 0, 0 };
 
-    return a - b;
+    return valueA - valueB;
 }
 
-static void SwapValues(int *values, int a, int b)
+// Swap two values by index, recorded as one step
+static void SwapValues(Sorter *sorter, int a, int b)
 {
-    int temp = values[a];
-    values[a] = values[b];
-    values[b] = temp;
+    if (sorter->stepCount < MAX_STEPS) sorter->steps[sorter->stepCount++] = (Step){ a, b };
+
+    int temp = sorter->values[a];
+    sorter->values[a] = sorter->values[b];
+    sorter->values[b] = temp;
 }
