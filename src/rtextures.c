@@ -378,6 +378,7 @@ Image *LoadImageArrayFromMemory(const char *fileType, const unsigned char *fileD
         
         // NOTE: Image data is converted to R8G8B8A8 (32bit)
         imAllFrames.data = stbi_load_gif_from_memory(fileData, dataSize, &delays, &imAllFrames.width, &imAllFrames.height, &imageCount, &comp, 4);
+        if (imAllFrames.data == NULL) imageCount = 0; // NOTE: On a broken GIF, stb_image returns NULL but still sets the frames count
         imAllFrames.format = PIXELFORMAT_UNCOMPRESSED_R8G8B8A8;
         imAllFrames.mipmaps = 1;
         
