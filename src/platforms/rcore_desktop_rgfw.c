@@ -1343,7 +1343,7 @@ Image GetClipboardImage(void)
 #elif defined(__linux__) && defined(DRGFW_X11)
     // REF: https://github.com/ColleagueRiley/Clipboard-Copy-Paste/blob/main/x11.c
     Display *dpy = XOpenDisplay(NULL);
-    if (!dpy) return image;
+    if (dpy == NULL) return image;
 
     Window root = DefaultRootWindow(dpy);
     Window win = XCreateSimpleWindow(
@@ -1736,7 +1736,7 @@ int InitPlatform(void)
 
         // NOTE: Fullscreen applications default to the primary monitor
         RGFW_monitor *monitor = RGFW_getPrimaryMonitor();
-        if (!monitor)
+        if (monitor == NULL)
         {
             TRACELOG(LOG_WARNING, "RGFW: Failed to get primary monitor");
             return -1;
@@ -2053,11 +2053,11 @@ double GetTimeSeconds(void)
         currentTime = emscripten_get_now()/1000.0;
     #elif defined(__APPLE__)
         static mach_timebase_info_data_t tb = { 0 };
-        static bool tbInitialized = false;
-        if (!tbInitialized)
+        static bool timebaseInitialized = false;
+        if (!timebaseInitialized)
         {
             mach_timebase_info(&tb);
-            tbInitialized = true;
+            timebaseInitialized = true;
         }
         uint64_t ticks = mach_absolute_time();
 

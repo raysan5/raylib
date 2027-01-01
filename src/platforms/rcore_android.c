@@ -609,7 +609,7 @@ void SetClipboardText(const char *text)
     }
 
     jobject activity = platform.app->activity->clazz;
-    if (!activity)
+    if (activity == NULL)
     {
         TRACELOG(LOG_WARNING, "Failed to get Android activity class reference");
         (*vm)->DetachCurrentThread(vm);
@@ -654,7 +654,7 @@ const char *GetClipboardText(void)
     }
 
     jobject activity = platform.app->activity->clazz;
-    if (!activity)
+    if (activity == NULL)
     {
         TRACELOG(LOG_WARNING, "Failed to get Android activity class reference");
         (*vm)->DetachCurrentThread(vm);
@@ -671,7 +671,7 @@ const char *GetClipboardText(void)
     jclass clipboardClass = (*env)->GetObjectClass(env, clipboard);
     jmethodID getPrimaryClip = (*env)->GetMethodID(env, clipboardClass, "getPrimaryClip", "()Landroid/content/ClipData;");
     jobject clip = (*env)->CallObjectMethod(env, clipboard, getPrimaryClip);
-    if (!clip)
+    if (clip == NULL)
     {
         (*vm)->DetachCurrentThread(vm);
         return NULL;
@@ -685,7 +685,7 @@ const char *GetClipboardText(void)
     jclass itemClass = (*env)->GetObjectClass(env, item);
     jmethodID getText = (*env)->GetMethodID(env, itemClass, "getText", "()Ljava/lang/CharSequence;");
     jobject text = (*env)->CallObjectMethod(env, item, getText);
-    if (!text)
+    if (text == NULL)
     {
         (*vm)->DetachCurrentThread(vm);
         return NULL;

@@ -1387,14 +1387,14 @@ int InitPlatform(void)
         // No-fullscreen window creation
         platform.handle = glfwCreateWindow(CORE.Window.screen.width, CORE.Window.screen.height, (CORE.Window.title != 0)? CORE.Window.title : " ", NULL, NULL);
 
-        if (platform.handle)
+        if (platform.handle != NULL)
         {
             CORE.Window.render.width = CORE.Window.screen.width;
             CORE.Window.render.height = CORE.Window.screen.height;
         }
     }
 
-    if (!platform.handle)
+    if (platform.handle == NULL)
     {
         glfwTerminate();
         TRACELOG(LOG_WARNING, "GLFW: Failed to initialize Window");

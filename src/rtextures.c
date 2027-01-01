@@ -343,16 +343,16 @@ Image LoadImageRaw(const char *fileName, int width, int height, int format, int 
 // Load images sequence
 // NOTE: Supported file formats for image array: .gif, .ico, .icns
 // NOTE: Dependant on [rcore]: LoadFileData(), UnloadFileData(), IsFileExtension()
-// WARNING: For GIF images, frames delay data is discarded 
+// WARNING: For GIF images, frames delay data is discarded
 Image *LoadImageArray(const char *fileName, int *count)
 {
     Image *images = NULL;
-    
+
     int dataSize = 0;
     unsigned char *fileData = LoadFileData(fileName, &dataSize);
-    
+
     images = LoadImageArrayFromMemory(GetFileExtension(fileName), fileData, dataSize, count);
-    
+
     UnloadFileData(fileData);
 
     return images;
@@ -373,31 +373,31 @@ Image *LoadImageArrayFromMemory(const char *fileType, const unsigned char *fileD
         int comp = 0;
         int *delays = NULL;
         int frameOffset = 0;
-        
+
         Image imAllFrames = { 0 };
-        
+
         // NOTE: Image data is converted to R8G8B8A8 (32bit)
         imAllFrames.data = stbi_load_gif_from_memory(fileData, dataSize, &delays, &imAllFrames.width, &imAllFrames.height, &imageCount, &comp, 4);
         imAllFrames.format = PIXELFORMAT_UNCOMPRESSED_R8G8B8A8;
         imAllFrames.mipmaps = 1;
-        
+
         RL_FREE(delays); // NOTE: Frame delays data is discarded
-        
+
         images = (Image *)RL_CALLOC(imageCount, sizeof(Image));
-        
+
         for (int i = 0, frameSize = imAllFrames.width*imAllFrames.height*4; i < imageCount; i++)
         {
             images[i].width = imAllFrames.width;
             images[i].height = imAllFrames.height;
             images[i].format = PIXELFORMAT_UNCOMPRESSED_R8G8B8A8;
             images[i].mipmaps = 1;
-            
+
             images[i].data = RL_CALLOC(frameSize, 1);
             memcpy(images[i].data, ((unsigned char *)imAllFrames.data) + frameOffset, frameSize);
-            
+
             frameOffset += frameSize;
         }
-        
+
         UnloadImage(imAllFrames);
     }
 #elif SUPPORT_FILEFORMAT_ICO
@@ -532,7 +532,7 @@ Image LoadImageFromMemory(const char *fileType, const unsigned char *fileData, i
             void *scratch = RL_CALLOC(scratchSize, 1);
 
             int success = bng_decode(fileData, dataSize, image.data, width*4, pixelSizeCap, scratch, scratchSize);
-            
+
             if (success == 1)
             {
                 // BNG image data is retrieved as BGRA, channels need to be swapped to RGBA
@@ -543,13 +543,13 @@ Image LoadImageFromMemory(const char *fileType, const unsigned char *fileData, i
                     ((unsigned char *)image.data)[i*4 + 0] = ((unsigned char *)image.data)[i*4 + 2];
                     ((unsigned char *)image.data)[i*4 + 2] = r;
                 }
-                
+
                 image.width = width;
                 image.height = height;
                 image.format = PIXELFORMAT_UNCOMPRESSED_R8G8B8A8;
                 image.mipmaps = 1;
             }
-            
+
             RL_FREE(scratch);
         }
         else TRACELOG(LOG_WARNING, "IMAGE: BNG file info can not be retrieved or not a valid file");
@@ -687,7 +687,7 @@ void UnloadImage(Image image)
 void UnloadImageArray(Image *images, int count)
 {
     for (int i = 0; i < count; i++) UnloadImage(images[i]);
-    
+
     RL_FREE(images);
 }
 
@@ -735,7 +735,7 @@ unsigned char *ExportImageToMemory(Image image, const char *fileType, int *dataS
         Image imCopy = image;
         bool usingCopy = false;
         int channels = 0;
-        
+
         if (image.format == PIXELFORMAT_UNCOMPRESSED_GRAYSCALE) channels = 1;
         else if (image.format == PIXELFORMAT_UNCOMPRESSED_GRAY_ALPHA) channels = 2;
         else if (image.format == PIXELFORMAT_UNCOMPRESSED_R8G8B8) channels = 3;
@@ -748,9 +748,9 @@ unsigned char *ExportImageToMemory(Image image, const char *fileType, int *dataS
             usingCopy = true;
             channels = 4;
         }
-        
+
         fileData = stbi_write_png_to_mem(imCopy.data, imCopy.width*channels, imCopy.width, imCopy.height, channels, dataSize);
-        
+
         if (usingCopy) UnloadImage(imCopy);
     }
 #endif
@@ -760,7 +760,7 @@ unsigned char *ExportImageToMemory(Image image, const char *fileType, int *dataS
         Image imCopy = image;
         bool usingCopy = false;
         int channels = 0;
-        
+
         if (image.format == PIXELFORMAT_UNCOMPRESSED_GRAYSCALE) channels = 1;
         else if (image.format == PIXELFORMAT_UNCOMPRESSED_GRAY_ALPHA) channels = 2;
         else if (image.format == PIXELFORMAT_UNCOMPRESSED_R8G8B8) channels = 3;
@@ -773,17 +773,17 @@ unsigned char *ExportImageToMemory(Image image, const char *fileType, int *dataS
             usingCopy = true;
             channels = 4;
         }
-        
+
         stbMemoryBuffer buffer = { 0 };
         int result = stbi_write_bmp_to_func(stb_write_callback, &buffer, imCopy.width, imCopy.height, channels, imCopy.data);
-        
+
         if (result != 0)
         {
             fileData = buffer.data;
             *dataSize = buffer.size;
         }
         else RL_FREE(buffer.data);
-        
+
         if (usingCopy) UnloadImage(imCopy);
     }
 #endif
@@ -793,7 +793,7 @@ unsigned char *ExportImageToMemory(Image image, const char *fileType, int *dataS
         Image imCopy = image;
         bool usingCopy = false;
         int channels = 0;
-        
+
         if (image.format == PIXELFORMAT_UNCOMPRESSED_GRAYSCALE) channels = 1;
         else if (image.format == PIXELFORMAT_UNCOMPRESSED_GRAY_ALPHA) channels = 2;
         else if (image.format == PIXELFORMAT_UNCOMPRESSED_R8G8B8) channels = 3;
@@ -806,28 +806,28 @@ unsigned char *ExportImageToMemory(Image image, const char *fileType, int *dataS
             usingCopy = true;
             channels = 4;
         }
-        
+
         stbMemoryBuffer buffer = { 0 };
         int result = stbi_write_tga_to_func(stb_write_callback, &buffer, imCopy.width, imCopy.height, channels, imCopy.data);
-        
+
         if (result != 0)
         {
             fileData = buffer.data;
             *dataSize = buffer.size;
         }
         else RL_FREE(buffer.data);
-        
+
         if (usingCopy) UnloadImage(imCopy);
     }
 #endif
 #if SUPPORT_FILEFORMAT_JPG
-    else if ((strcmp(fileType, ".jpg") == 0) || (strcmp(fileType, ".JPG") == 0) || 
-             (strcmp(fileType, ".jpeg") == 0) || (strcmp(fileType, ".JPEG") == 0)) 
+    else if ((strcmp(fileType, ".jpg") == 0) || (strcmp(fileType, ".JPG") == 0) ||
+             (strcmp(fileType, ".jpeg") == 0) || (strcmp(fileType, ".JPEG") == 0))
     {
         Image imCopy = image;
         bool usingCopy = false;
         int channels = 0;
-        
+
         if (image.format == PIXELFORMAT_UNCOMPRESSED_GRAYSCALE) channels = 1;
         else if (image.format == PIXELFORMAT_UNCOMPRESSED_GRAY_ALPHA) channels = 2;
         else if (image.format == PIXELFORMAT_UNCOMPRESSED_R8G8B8) channels = 3;
@@ -840,17 +840,17 @@ unsigned char *ExportImageToMemory(Image image, const char *fileType, int *dataS
             usingCopy = true;
             channels = 4;
         }
-        
+
         stbMemoryBuffer buffer = { 0 };
         int result = stbi_write_jpg_to_func(stb_write_callback, &buffer, imCopy.width, imCopy.height, channels, imCopy.data, 90);
-        
+
         if (result != 0)
         {
             fileData = buffer.data;
             *dataSize = buffer.size;
         }
         else RL_FREE(buffer.data);
-        
+
         if (usingCopy) UnloadImage(imCopy);
     }
 #endif
@@ -860,7 +860,7 @@ unsigned char *ExportImageToMemory(Image image, const char *fileType, int *dataS
         Image imCopy = image;
         bool usingCopy = false;
         int channels = 0;
-        
+
         if (image.format == PIXELFORMAT_UNCOMPRESSED_R8G8B8) channels = 3;
         else if (image.format == PIXELFORMAT_UNCOMPRESSED_R8G8B8A8) channels = 4;
         else
@@ -877,9 +877,9 @@ unsigned char *ExportImageToMemory(Image image, const char *fileType, int *dataS
         desc.height = imCopy.height;
         desc.channels = channels;
         desc.colorspace = QOI_SRGB;
-        
+
         fileData = qoi_encode(imCopy.data, &desc, dataSize);
-        
+
         if (usingCopy) UnloadImage(imCopy);
     }
 #endif
@@ -892,12 +892,12 @@ unsigned char *ExportImageToMemory(Image image, const char *fileType, int *dataS
 
         fileData = (unsigned char *)RL_CALLOC(bngSizeCap, 1);
         void *scratch = RL_CALLOC(scratchSize, 1);
-        
+
         // BNG expects image input data as BGRA 32bit, input image data requires processing
         Image imCopy = ImageCopy(image);
-        if (imCopy.format != PIXELFORMAT_UNCOMPRESSED_R8G8B8A8) 
+        if (imCopy.format != PIXELFORMAT_UNCOMPRESSED_R8G8B8A8)
             ImageFormat(&imCopy, PIXELFORMAT_UNCOMPRESSED_R8G8B8A8);
-        
+
         // Convert RGBA image data to BGRA swapping channels
         unsigned int pixelCount = imCopy.width*imCopy.height;
         for (unsigned int i = 0; i < pixelCount; i++)
@@ -906,10 +906,10 @@ unsigned char *ExportImageToMemory(Image image, const char *fileType, int *dataS
             ((unsigned char *)imCopy.data)[i*4 + 0] = ((unsigned char *)imCopy.data)[i*4 + 2];
             ((unsigned char *)imCopy.data)[i*4 + 2] = r;
         }
-        
+
         // Encode image data into BNG format
         unsigned int size = (unsigned int)bng_encode(imCopy.data, imCopy.width, imCopy.height, imCopy.width*4, fileData, bngSizeCap, scratch, scratchSize);
-        
+
         if (size <= 0)
         {
             RL_FREE(fileData);
@@ -926,7 +926,7 @@ unsigned char *ExportImageToMemory(Image image, const char *fileType, int *dataS
     {
         Image imCopy = image;
         bool usingCopy = false;
-        
+
         if (image.format != PIXELFORMAT_UNCOMPRESSED_R8G8B8A8)
         {
             // PEP requires RGBA 32bit input data, converting pixel format
@@ -934,7 +934,7 @@ unsigned char *ExportImageToMemory(Image image, const char *fileType, int *dataS
             ImageFormat(&imCopy, PIXELFORMAT_UNCOMPRESSED_R8G8B8A8);
             usingCopy = true;
         }
-        
+
         pep p = pep_compress(imCopy.data, imCopy.width, imCopy.height, pep_rgba, pep_8bit);
         fileData = pep_serialize(&p, dataSize);
         pep_free(&p);
@@ -945,7 +945,7 @@ unsigned char *ExportImageToMemory(Image image, const char *fileType, int *dataS
 #if SUPPORT_FILEFORMAT_KTX
     else if ((strcmp(fileType, ".ktx") == 0) || (strcmp(fileType, ".KTX") == 0))
     {
-        // WARNING: KTX compressed image data must be provided by format, if not, 
+        // WARNING: KTX compressed image data must be provided by format, if not,
         // just uncompressed pixel data is saved, as supported by KTX file format
         fileData = rl_save_ktx_to_memory(image.data, image.width, image.height, image.format, image.mipmaps, dataSize);
     }
@@ -4095,7 +4095,7 @@ void ImageDrawRectangleRec(Image *dst, Rectangle rec, Color color)
         // NOTE: Blending is slower
         for (int y = sy; y < (sy + height); y++)
         {
-            for (int x = sx; x < (sx + width); x++) 
+            for (int x = sx; x < (sx + width); x++)
                 ImageDrawPixel(dst, x, y, color);
         }
     }
@@ -4118,7 +4118,7 @@ void ImageDrawRectangleRec(Image *dst, Rectangle rec, Color color)
 
         // Repeat the first row data for all other rows
         int bytesPerRow = bytesPerPixel*width;
-        for (int y = 1; y < height; y++) 
+        for (int y = 1; y < height; y++)
             memcpy(pSrcPixel + (y*dst->width)*bytesPerPixel, pSrcPixel, bytesPerRow);
     }
 }

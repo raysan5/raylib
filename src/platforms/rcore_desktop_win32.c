@@ -2776,7 +2776,7 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lpara
         case WM_CREATE:
         {
             DragAcceptFiles(hwnd, TRUE); // Enable file drag and drop
-            
+
             // WARNING: Not recommended to do OpenGL intialization at this point
 
         } break;
@@ -3149,24 +3149,24 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lpara
         case WM_DROPFILES:
         {
             HDROP hDrop = (HDROP)wparam;
-            
+
             // Free previously stored paths
             for (unsigned int i = 0; i < CORE.Window.dropFileCount; i++) RL_FREE(CORE.Window.dropFilepaths[i]);
             RL_FREE(CORE.Window.dropFilepaths);
 
             // Get the number of dropped files
             CORE.Window.dropFileCount = DragQueryFileW(hDrop, 0xFFFFFFFF, NULL, 0);
-            
+
             // Initialize pointers for file paths
             CORE.Window.dropFilepaths = (char **)RL_CALLOC(CORE.Window.dropFileCount, sizeof(char *));
-            
+
             WCHAR wideFilepath[MAX_PATH] = { 0 }; // MAX_PATH = 260 by default
 
             // Get dropped filenames
             for (UINT i = 0; i < CORE.Window.dropFileCount; i++)
             {
                 memset(wideFilepath, 0, MAX_PATH*sizeof(WCHAR));
-                
+
                 CORE.Window.dropFilepaths[i] = (char *)RL_CALLOC(MAX_FILEPATH_LENGTH, sizeof(char));
 
                 if (DragQueryFileW(hDrop, i, wideFilepath, MAX_PATH))
@@ -3408,11 +3408,11 @@ static void UpdateWindowsKeyNames(void)
 static int KeySlot(int key)
 {
     int mappedKey = 73; // KEY_KP_EQUAL
-    
+
     if (key <= KEY_GRAVE) mappedKey = (key - KEY_APOSTROPHE); // Maps keys [39-96] to [0-57]
     else if (key <= KEY_KP_ADD) mappedKey = (58 + key - KEY_KP_0); // Maps keys [320-334] to [58-72]
 
-    return mappedKey; 
+    return mappedKey;
 }
 
 // Handle window resizing event

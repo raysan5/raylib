@@ -1758,7 +1758,7 @@ int TextCopy(char *dst, const char *src)
 bool TextIsEqual(const char *text1, const char *text2)
 {
     bool result = false;
-    
+
     if ((text1 != NULL) && (text2 != NULL))
     {
         while ((*text1 != '\0') && (*text1 == *text2))
