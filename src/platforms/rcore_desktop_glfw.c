@@ -1477,7 +1477,7 @@ void PollInputEvents(void)
     // NOTE: On macOS cursor enter event can be missed (after init or resize), so it needs to be checked manually
     if (!CORE.Input.Mouse.cursorOnScreen && (glfwGetWindowAttrib(platform.handle, GLFW_FOCUSED) == GLFW_TRUE))
     {
-        // NOTE: Locked cursor is always inside the window but its reported position is virtual
+        // NOTE: Locked cursor is always inside the window, but glfwGetCursorPos() can report it outside
         if (CORE.Input.Mouse.cursorLocked) CORE.Input.Mouse.cursorOnScreen = true;
         else
         {
