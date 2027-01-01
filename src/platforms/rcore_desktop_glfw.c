@@ -1478,18 +1478,23 @@ void PollInputEvents(void)
     // cursor position is checked first because GLFW_HOVERED is considerably slower
     if (!CORE.Input.Mouse.cursorOnScreen && glfwGetWindowAttrib(platform.handle, GLFW_FOCUSED))
     {
-        int width = 0;
-        int height = 0;
-        double mouseX = 0.0;
-        double mouseY = 0.0;
-        glfwGetWindowSize(platform.handle, &width, &height);
-        glfwGetCursorPos(platform.handle, &mouseX, &mouseY);
-
-        if ((mouseX >= 0) && (mouseY >= 0) && (mouseX < width) && (mouseY < height) &&
-            glfwGetWindowAttrib(platform.handle, GLFW_HOVERED))
+        // NOTE: Locked cursor is kept at window center and its reported position is virtual, no need to check it
+        if (CORE.Input.Mouse.cursorLocked) CORE.Input.Mouse.cursorOnScreen = true;
+        else
         {
-            MouseCursorPosCallback(platform.handle, mouseX, mouseY);
-            CORE.Input.Mouse.cursorOnScreen = true;
+            int width = 0;
+            int height = 0;
+            double mouseX = 0.0;
+            double mouseY = 0.0;
+            glfwGetWindowSize(platform.handle, &width, &height);
+            glfwGetCursorPos(platform.handle, &mouseX, &mouseY);
+
+            if ((mouseX >= 0) && (mouseY >= 0) && (mouseX < width) && (mouseY < height) &&
+                glfwGetWindowAttrib(platform.handle, GLFW_HOVERED))
+            {
+                MouseCursorPosCallback(platform.handle, mouseX, mouseY);
+                CORE.Input.Mouse.cursorOnScreen = true;
+            }
         }
     }
 #endif
