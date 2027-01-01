@@ -1474,11 +1474,10 @@ void PollInputEvents(void)
     else glfwPollEvents(); // Poll input events: keyboard/mouse/window events (callbacks)
 
 #if defined(__APPLE__)
-    // NOTE: On macOS cursor enter event can be missed, so cursor is checked while it is not on screen,
-    // cursor position is checked first because GLFW_HOVERED is considerably slower
-    if (!CORE.Input.Mouse.cursorOnScreen && glfwGetWindowAttrib(platform.handle, GLFW_FOCUSED))
+    // NOTE: On macOS cursor enter event can be missed (after init or resize), so it needs to be checked manually
+    if (!CORE.Input.Mouse.cursorOnScreen && (glfwGetWindowAttrib(platform.handle, GLFW_FOCUSED) == GLFW_TRUE))
     {
-        // NOTE: Locked cursor is kept at window center and its reported position is virtual, no need to check it
+        // NOTE: Locked cursor is always inside the window but its reported position is virtual
         if (CORE.Input.Mouse.cursorLocked) CORE.Input.Mouse.cursorOnScreen = true;
         else
         {
@@ -1489,10 +1488,9 @@ void PollInputEvents(void)
             glfwGetWindowSize(platform.handle, &width, &height);
             glfwGetCursorPos(platform.handle, &mouseX, &mouseY);
 
-            // NOTE: While another window covers the cursor, GLFW_HOVERED would be called every frame,
-            // checking it every 6 frames reduces that cost and limits the delay to 100 ms at 60 fps
+            // NOTE: GLFW_HOVERED is slow, so it is checked last and only every 6 frames (100 ms at 60 FPS)
             if ((mouseX >= 0) && (mouseY >= 0) && (mouseX < width) && (mouseY < height) &&
-                ((CORE.Time.frameCounter%6) == 0) && glfwGetWindowAttrib(platform.handle, GLFW_HOVERED))
+                ((CORE.Time.frameCounter%6) == 0) && (glfwGetWindowAttrib(platform.handle, GLFW_HOVERED) == GLFW_TRUE))
             {
                 MouseCursorPosCallback(platform.handle, mouseX, mouseY);
                 CORE.Input.Mouse.cursorOnScreen = true;
