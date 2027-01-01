@@ -697,88 +697,206 @@ void UnloadImageArray(Image *images, int count)
 bool ExportImage(Image image, const char *fileName)
 {
     int result = 0;
+    int dataSize = 0;
+    unsigned char *fileData = ExportImageToMemory(image, GetFileExtension(fileName), &dataSize);
 
-    if ((image.width == 0) || (image.height == 0) || (image.data == NULL)) return result; // Security check
+    if ((fileData != NULL) && (dataSize > 0)) result = SaveFileData(fileName, fileData, dataSize);
 
-    // WARNING: Path to fileName should be validated to make sure it exists before saving the image,
-    // but it creates a dependency on rcore module... probably at this point not that concerning,
-    // considering all file-system functionality (SaveFileData()) has already been moved to rcore module...
+    if (result != 0) TRACELOG(LOG_INFO, "FILEIO: [%s] Image exported successfully", fileName);
+    else TRACELOG(LOG_WARNING, "FILEIO: [%s] Failed to export image", fileName);
+
+    return result;
+}
+
+// Memory buffer for stb image writers callback
+typedef struct { unsigned char *data; size_t size; } stbMemoryBuffer;
+
+// Callback: append image data to memory buffer
+static void stb_write_callback(void *context, void *data, int size)
+{
+    stbMemoryBuffer *buffer = (stbMemoryBuffer *)context;
+    buffer->data = (unsigned char *)RL_REALLOC(buffer->data, buffer->size + size);
+    if (buffer->data != NULL) { memcpy(buffer->data + buffer->size, data, size); buffer->size += size; }
+}
+
+// Export image to memory buffer
+unsigned char *ExportImageToMemory(Image image, const char *fileType, int *dataSize)
+{
+    *dataSize = 0;
+    unsigned char *fileData = NULL;
+
+    if ((image.width == 0) || (image.height == 0) || (image.data == NULL)) return fileData; // Security check
 
 #if SUPPORT_IMAGE_EXPORT
-    int channels = 4;
-    bool allocatedData = false;
-    unsigned char *imgData = (unsigned char *)image.data;
-
-    if (image.format == PIXELFORMAT_UNCOMPRESSED_GRAYSCALE) channels = 1;
-    else if (image.format == PIXELFORMAT_UNCOMPRESSED_GRAY_ALPHA) channels = 2;
-    else if (image.format == PIXELFORMAT_UNCOMPRESSED_R8G8B8) channels = 3;
-    else if (image.format == PIXELFORMAT_UNCOMPRESSED_R8G8B8A8) channels = 4;
-    else
-    {
-        // Pixel formats: R5G6B5, R5G5B5A1, R4G4B4A4, 16bpc, 32bpc
-        // NOTE: Getting Color array as RGBA unsigned char values
-        imgData = (unsigned char *)LoadImageColors(image);
-        allocatedData = true;
-    }
-
     if (false) { } // Required to attach following 'else' cases
 #if SUPPORT_FILEFORMAT_PNG
-    else if (IsFileExtension(fileName, ".png"))
+    else if ((strcmp(fileType, ".png") == 0) || (strcmp(fileType, ".PNG") == 0))
     {
-        int dataSize = 0;
-        unsigned char *fileData = stbi_write_png_to_mem((const unsigned char *)imgData, image.width*channels, image.width, image.height, channels, &dataSize);
-        result = SaveFileData(fileName, fileData, dataSize);
-        RL_FREE(fileData);
+        Image imCopy = image;
+        bool usingCopy = false;
+        int channels = 0;
+        
+        if (image.format == PIXELFORMAT_UNCOMPRESSED_GRAYSCALE) channels = 1;
+        else if (image.format == PIXELFORMAT_UNCOMPRESSED_GRAY_ALPHA) channels = 2;
+        else if (image.format == PIXELFORMAT_UNCOMPRESSED_R8G8B8) channels = 3;
+        else if (image.format == PIXELFORMAT_UNCOMPRESSED_R8G8B8A8) channels = 4;
+        else
+        {
+            // NOTE: Other pixel formats: R5G6B5, R5G5B5A1, R4G4B4A4, 16bpc, 32bpc, compressed data
+            imCopy = ImageCopy(image);
+            ImageFormat(&imCopy, PIXELFORMAT_UNCOMPRESSED_R8G8B8A8);
+            usingCopy = true;
+            channels = 4;
+        }
+        
+        fileData = stbi_write_png_to_mem(imCopy.data, imCopy.width*channels, imCopy.width, imCopy.height, channels, &dataSize);
+        
+        if (usingCopy) UnloadImage(imCopy);
     }
 #endif
 #if SUPPORT_FILEFORMAT_BMP
-    else if (IsFileExtension(fileName, ".bmp")) result = stbi_write_bmp(fileName, image.width, image.height, channels, imgData);
+    else if ((strcmp(fileType, ".bmp") == 0) || (strcmp(fileType, ".BMP") == 0))
+    {
+        Image imCopy = image;
+        bool usingCopy = false;
+        int channels = 0;
+        
+        if (image.format == PIXELFORMAT_UNCOMPRESSED_GRAYSCALE) channels = 1;
+        else if (image.format == PIXELFORMAT_UNCOMPRESSED_GRAY_ALPHA) channels = 2;
+        else if (image.format == PIXELFORMAT_UNCOMPRESSED_R8G8B8) channels = 3;
+        else if (image.format == PIXELFORMAT_UNCOMPRESSED_R8G8B8A8) channels = 4;
+        else
+        {
+            // NOTE: Other pixel formats: R5G6B5, R5G5B5A1, R4G4B4A4, 16bpc, 32bpc, compressed data
+            imCopy = ImageCopy(image);
+            ImageFormat(&imCopy, PIXELFORMAT_UNCOMPRESSED_R8G8B8A8);
+            usingCopy = true;
+            channels = 4;
+        }
+        
+        stbMemoryBuffer buffer = { 0 };
+        int result = stbi_write_bmp_to_func(stb_write_callback, &buffer, imCopy.width, imCopy.height, channels, imCopy.data);
+        
+        if (result != 0)
+        {
+            fileData = buffer.data;
+            *dataSize = buffer.size;
+        }
+        else RL_FREE(buffer.data);
+        
+        if (usingCopy) UnloadImage(imCopy);
+    }
 #endif
 #if SUPPORT_FILEFORMAT_TGA
-    else if (IsFileExtension(fileName, ".tga")) result = stbi_write_tga(fileName, image.width, image.height, channels, imgData);
+    else if ((strcmp(fileType, ".tga") == 0) || (strcmp(fileType, ".TGA") == 0))
+    {
+        Image imCopy = image;
+        bool usingCopy = false;
+        int channels = 0;
+        
+        if (image.format == PIXELFORMAT_UNCOMPRESSED_GRAYSCALE) channels = 1;
+        else if (image.format == PIXELFORMAT_UNCOMPRESSED_GRAY_ALPHA) channels = 2;
+        else if (image.format == PIXELFORMAT_UNCOMPRESSED_R8G8B8) channels = 3;
+        else if (image.format == PIXELFORMAT_UNCOMPRESSED_R8G8B8A8) channels = 4;
+        else
+        {
+            // NOTE: Other pixel formats: R5G6B5, R5G5B5A1, R4G4B4A4, 16bpc, 32bpc, compressed data
+            imCopy = ImageCopy(image);
+            ImageFormat(&imCopy, PIXELFORMAT_UNCOMPRESSED_R8G8B8A8);
+            usingCopy = true;
+            channels = 4;
+        }
+        
+        stbMemoryBuffer buffer = { 0 };
+        int result = stbi_write_tga_to_func(stb_write_callback, &buffer, imCopy.width, imCopy.height, channels, imCopy.data);
+        
+        if (result != 0)
+        {
+            fileData = buffer.data;
+            *dataSize = buffer.size;
+        }
+        else RL_FREE(buffer.data);
+        
+        if (usingCopy) UnloadImage(imCopy);
+    }
 #endif
 #if SUPPORT_FILEFORMAT_JPG
-    else if (IsFileExtension(fileName, ".jpg") ||
-             IsFileExtension(fileName, ".jpeg")) result = stbi_write_jpg(fileName, image.width, image.height, channels, imgData, 90);  // JPG quality: between 1 and 100
+    else if ((strcmp(fileType, ".jpg") == 0) || (strcmp(fileType, ".JPG") == 0) || 
+             (strcmp(fileType, ".jpeg") == 0) || (strcmp(fileType, ".JPEG") == 0)) 
+    {
+        Image imCopy = image;
+        bool usingCopy = false;
+        int channels = 0;
+        
+        if (image.format == PIXELFORMAT_UNCOMPRESSED_GRAYSCALE) channels = 1;
+        else if (image.format == PIXELFORMAT_UNCOMPRESSED_GRAY_ALPHA) channels = 2;
+        else if (image.format == PIXELFORMAT_UNCOMPRESSED_R8G8B8) channels = 3;
+        else if (image.format == PIXELFORMAT_UNCOMPRESSED_R8G8B8A8) channels = 4;
+        else
+        {
+            // NOTE: Other pixel formats: R5G6B5, R5G5B5A1, R4G4B4A4, 16bpc, 32bpc, compressed data
+            imCopy = ImageCopy(image);
+            ImageFormat(&imCopy, PIXELFORMAT_UNCOMPRESSED_R8G8B8A8);
+            usingCopy = true;
+            channels = 4;
+        }
+        
+        stbMemoryBuffer buffer = { 0 };
+        int result = stbi_write_jpg_to_func(stb_write_callback, &buffer, imCopy.width, imCopy.height, channels, imCopy.data, 90);
+        
+        if (result != 0)
+        {
+            fileData = buffer.data;
+            *dataSize = buffer.size;
+        }
+        else RL_FREE(buffer.data);
+        
+        if (usingCopy) UnloadImage(imCopy);
+    }
 #endif
 #if SUPPORT_FILEFORMAT_QOI
-    else if (IsFileExtension(fileName, ".qoi"))
+    else if ((strcmp(fileType, ".qoi") == 0) || (strcmp(fileType, ".QOI") == 0))
     {
-        channels = 0;
+        Image imCopy = image;
+        bool usingCopy = false;
+        int channels = 0;
+        
         if (image.format == PIXELFORMAT_UNCOMPRESSED_R8G8B8) channels = 3;
         else if (image.format == PIXELFORMAT_UNCOMPRESSED_R8G8B8A8) channels = 4;
-        else TRACELOG(LOG_WARNING, "IMAGE: Image pixel format must be R8G8B8 or R8G8B8A8");
-
-        if ((channels == 3) || (channels == 4))
+        else
         {
-            qoi_desc desc = { 0 };
-            desc.width = image.width;
-            desc.height = image.height;
-            desc.channels = channels;
-            desc.colorspace = QOI_SRGB;
-            
-            int qoiDataSize = 0;
-            void *qoiData = qoi_encode(imgData, &desc, &qoiDataSize);
-
-            result = SaveFileData(fileName, qoiData, qoiDataSize);
-            
-            RL_FREE(qoiData);
+            // QOI requires RGB 24bit or RGBA 32bit image data
+            imCopy = ImageCopy(image);
+            ImageFormat(&imCopy, PIXELFORMAT_UNCOMPRESSED_R8G8B8A8);
+            usingCopy = true;
+            channels = 4;
         }
+
+        qoi_desc desc = { 0 };
+        desc.width = imCopy.width;
+        desc.height = imCopy.height;
+        desc.channels = channels;
+        desc.colorspace = QOI_SRGB;
+        
+        fileData = qoi_encode(imCopy.data, &desc, dataSize);
+        
+        if (usingCopy) UnloadImage(imCopy);
     }
 #endif
 #if SUPPORT_FILEFORMAT_BNG
-    else if (IsFileExtension(fileName, ".bng"))
+    else if ((strcmp(fileType, ".bng") == 0) || (strcmp(fileType, ".BNG") == 0))
     {
         // Allocate BNG output data and scratch buffers
         unsigned int bngSizeCap = BNG_MAX_ENCODED(image.width, image.height);
         unsigned int scratchSize = (unsigned int)bng_encode_scratch(image.width, image.height);
 
-        unsigned char *bngData = (unsigned char *)RL_CALLOC(bngSizeCap, 1);
+        fileData = (unsigned char *)RL_CALLOC(bngSizeCap, 1);
         void *scratch = RL_CALLOC(scratchSize, 1);
         
         // BNG expects image input data as BGRA 32bit, input image data requires processing
         Image imCopy = ImageCopy(image);
-        ImageFormat(&imCopy, PIXELFORMAT_UNCOMPRESSED_R8G8B8A8);
+        if (imCopy.format != PIXELFORMAT_UNCOMPRESSED_R8G8B8A8) 
+            ImageFormat(&imCopy, PIXELFORMAT_UNCOMPRESSED_R8G8B8A8);
         
         // Convert RGBA image data to BGRA swapping channels
         unsigned int pixelCount = imCopy.width*imCopy.height;
@@ -789,85 +907,62 @@ bool ExportImage(Image image, const char *fileName)
             ((unsigned char *)imCopy.data)[i*4 + 2] = r;
         }
         
-        unsigned int bngDataSize = (unsigned int)bng_encode(imCopy.data, imCopy.width, imCopy.height, imCopy.width*4, bngData, bngSizeCap, scratch, scratchSize);
+        // Encode image data into BNG format
+        unsigned int size = (unsigned int)bng_encode(imCopy.data, imCopy.width, imCopy.height, imCopy.width*4, fileData, bngSizeCap, scratch, scratchSize);
         
-        if (bngDataSize > 0) result = SaveFileData(fileName, bngData, bngDataSize);
-        
+        if (size <= 0)
+        {
+            RL_FREE(fileData);
+            fileData = NULL;
+        }
+        else *dataSize = size;
+
         UnloadImage(imCopy);
-        RL_FREE(bngData);
         RL_FREE(scratch);
     }
 #endif
 #if SUPPORT_FILEFORMAT_PEP
-    else if (IsFileExtension(fileName, ".pep"))
+    else if ((strcmp(fileType, ".pep") == 0) || (strcmp(fileType, ".PEP") == 0))
     {
-        if (image.format == PIXELFORMAT_UNCOMPRESSED_R8G8B8A8)
+        Image imCopy = image;
+        bool usingCopy = false;
+        
+        if (image.format != PIXELFORMAT_UNCOMPRESSED_R8G8B8A8)
         {
-            // NOTE: Only RGBA 32bit (8bit per channel) image format supported
-            pep p = pep_compress(image.data, image.width, image.height, pep_rgba, pep_8bit);
-
-            unsigned int pepDataSize = 0;
-            unsigned char *pepData = pep_serialize(&p, &pepDataSize);
-
-            result = SaveFileData(fileName, pepData, pepDataSize);
-
-            PEP_FREE(pepData);
-            pep_free(&p);
+            // PEP requires RGBA 32bit input data, converting pixel format
+            imCopy = ImageCopy(image);
+            ImageFormat(&imCopy, PIXELFORMAT_UNCOMPRESSED_R8G8B8A8);
+            usingCopy = true;
         }
-        else TRACELOG(LOG_WARNING, "IMAGE: Image can not be exported, .pep requires RGBA 32bit input");
+        
+        pep p = pep_compress(imCopy.data, imCopy.width, imCopy.height, pep_rgba, pep_8bit);
+        fileData = pep_serialize(&p, dataSize);
+        pep_free(&p);
+
+        if (usingCopy) UnloadImage(imCopy);
     }
 #endif
 #if SUPPORT_FILEFORMAT_KTX
-    else if (IsFileExtension(fileName, ".ktx"))
+    else if ((strcmp(fileType, ".ktx") == 0) || (strcmp(fileType, ".KTX") == 0))
     {
-        int ktxFileDataSize = 0;
-        unsigned char *ktxFileData = rl_save_ktx_to_memory(image.data, image.width, image.height, image.format, image.mipmaps, &ktxFileDataSize);
-        
-        result = SaveFileData(fileName, ktxFileData, ktxFileDataSize);
-
-        RL_FREE(ktxFileData);
+        // WARNING: KTX compressed image data must be provided by format, if not, 
+        // just uncompressed pixel data is saved, as supported by KTX file format
+        fileData = rl_save_ktx_to_memory(image.data, image.width, image.height, image.format, image.mipmaps, dataSize);
     }
 #endif
-    else if (IsFileExtension(fileName, ".raw"))
+    else if ((strcmp(fileType, ".raw") == 0) || (strcmp(fileType, ".RAW") == 0))
     {
         // Export raw pixel data (without header)
         // NOTE: It's up to the user to track image parameters
-        result = SaveFileData(fileName, image.data, GetPixelDataSize(image.width, image.height, image.format));
+        int size = GetPixelDataSize(image.width, image.height, image.format);
+        fileData = (unsigned char *)RL_CALLOC(size, sizeof(unsigned char));
+        memcpy(fileData, image.data, size);
+        *dataSize = size;
     }
     else TRACELOG(LOG_WARNING, "IMAGE: Export image format requested not supported");
-
-    if (allocatedData) RL_FREE(imgData);
-#endif // SUPPORT_IMAGE_EXPORT
-
-    if (result != 0) TRACELOG(LOG_INFO, "FILEIO: [%s] Image exported successfully", fileName);
-    else TRACELOG(LOG_WARNING, "FILEIO: [%s] Failed to export image", fileName);
-
-    return result;
-}
-
-// Export image to memory buffer
-unsigned char *ExportImageToMemory(Image image, const char *fileType, int *dataSize)
-{
-    unsigned char *fileData = NULL;
-    *dataSize = 0;
-
-    if ((image.width == 0) || (image.height == 0) || (image.data == NULL)) return fileData; // Security check
-
-    int channels = 4;
-
-    if (image.format == PIXELFORMAT_UNCOMPRESSED_GRAYSCALE) channels = 1;
-    else if (image.format == PIXELFORMAT_UNCOMPRESSED_GRAY_ALPHA) channels = 2;
-    else if (image.format == PIXELFORMAT_UNCOMPRESSED_R8G8B8) channels = 3;
-    else if (image.format == PIXELFORMAT_UNCOMPRESSED_R8G8B8A8) channels = 4;
-
-#if SUPPORT_IMAGE_EXPORT
-    if ((strcmp(fileType, ".png") == 0) || (strcmp(fileType, ".PNG") == 0))
-    {
-        fileData = stbi_write_png_to_mem((const unsigned char *)image.data, image.width*channels, image.width, image.height, channels, dataSize);
-    }
 #else
-    TRACELOG(LOG_WARNING, "IMAGE: To export image, enable flag SUPPORT_IMAGE_EXPORT");
-#endif
+    TRACELOG(LOG_WARNING, "IMAGE: Image export requires enabled flag: SUPPORT_IMAGE_EXPORT");
+#endif  // SUPPORT_IMAGE_EXPORT
 
     return fileData;
 }
