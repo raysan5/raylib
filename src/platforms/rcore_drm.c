@@ -1330,8 +1330,8 @@ int InitPlatform(void)
             return -1;
         }
 
-        CORE.Window.screen.width = CORE.Window.display.width;
-        CORE.Window.screen.height = CORE.Window.display.height;
+        CORE.Window.screen.width = platform.connector->modes[platform.modeIndex].hdisplay;
+        CORE.Window.screen.height = platform.connector->modes[platform.modeIndex].vdisplay;
     }
 
     const bool allowInterlaced = FLAG_IS_SET(CORE.Window.flags, FLAG_INTERLACED_HINT);

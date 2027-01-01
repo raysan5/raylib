@@ -890,7 +890,7 @@ RLAPI void rlLoadDrawQuad(void);     // Load and draw a quad
     // WARNING: To avoid platform-dependant code in this module and considering the
     // very limited use case of OpenGL ES on desktop, plus the required dependency cost,
     // support has been removed from rlgl and left implementation to users
-    
+
     // Sample code to implement custom OpenGL ES 2.0+ extensions loading on desktop
     #if defined(GRAPHICS_API_OPENGL_ES_DESKTOP)
         //#define GLAD_GLES2_IMPLEMENTATION
@@ -902,7 +902,7 @@ RLAPI void rlLoadDrawQuad(void);     // Load and draw a quad
         #include <GLES2/gl2ext.h>       // OpenGL ES 2.0 extensions library
     #endif
 
-    // It seems OpenGL ES 2.0 instancing entry points are not defined by 
+    // It seems OpenGL ES 2.0 instancing entry points are not defined by
     // provided headers (despite being defined in official Khronos GLES2 headers)
     // on some embedded platforms (Raspberry Pi)
     // TODO: Avoid raylib platform-dependent code on rlgl, it should be a completely portable library
@@ -2447,7 +2447,7 @@ void rlLoadExtensions(void *loader)
     RLGL.ExtSupported.maxDepthBits = 24;
     RLGL.ExtSupported.texAnisoFilter = true;
     RLGL.ExtSupported.texMirrorClamp = true;
-    
+
     // TODO: Check for additional OpenGL ES 3.0 supported extensions
     //RLGL.ExtSupported.texCompDXT = true;
     //RLGL.ExtSupported.texCompETC1 = true;

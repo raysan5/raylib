@@ -1901,7 +1901,7 @@ void UpdateMusicStream(Music music)
         if (framesToStream == 0)
         {
             // Check if both buffers have been processed
-            if (music.stream.buffer->isSubBufferProcessed[0] && 
+            if (music.stream.buffer->isSubBufferProcessed[0] &&
                 music.stream.buffer->isSubBufferProcessed[1])
             {
                 ma_mutex_unlock(&AUDIO.System.lock);
@@ -2765,7 +2765,7 @@ static const char *GetFileExtension(const char *fileName)
     const char *name = GetFileName(fileName);
     const char *dot = strrchr(name, '.');
 
-    if (!dot || dot == fileName) return NULL;
+    if ((dot == NULL) || (dot == fileName)) return NULL;
 
     return dot;
 }
@@ -2784,9 +2784,10 @@ static const char *strprbrk(const char *text, const char *charset)
 static const char *GetFileName(const char *filePath)
 {
     const char *fileName = NULL;
+
     if (filePath != NULL) fileName = strprbrk(filePath, "\\/");
 
-    if (!fileName) return filePath;
+    if (fileName == NULL) return filePath;
 
     return fileName + 1;
 }

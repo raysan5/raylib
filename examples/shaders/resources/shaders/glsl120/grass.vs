@@ -23,7 +23,7 @@ void main()
     float flutter = sin(time*5.0 + vertexPosition.x*4.0 + vertexPosition.z*7.0);
     float bend = 0.10 + 0.10*gust + 0.02*flutter;
 
-    // Only tips move, roots have a height of 0
+    // Only tips move, they also drop a little in Y, otherwise bending would stretch the blades
     vec3 position = vertexPosition + vec3(bend, -0.3*bend, 0.5*bend)*height;
 
     // Blades are only a few pixels wide, so light per vertex looks almost the same as per pixel

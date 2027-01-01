@@ -5600,7 +5600,7 @@ static Model LoadGLTF(const char *fileName)
         {
             cgltf_node *node = &(data->nodes[i]);
             cgltf_mesh *mesh = node->mesh;
-            if (!mesh) continue;
+            if (mesh == NULL) continue;
 
             for (unsigned int p = 0; p < mesh->primitives_count; p++)
             {
@@ -5784,7 +5784,7 @@ static Model LoadGLTF(const char *fileName)
             cgltf_node *node = &(data->nodes[i]);
 
             cgltf_mesh *mesh = node->mesh;
-            if (!mesh) continue;
+            if (mesh == NULL) continue;
 
             bool isSkinned = ((skinnedNode != NULL) && (node->skin == skinnedNode->skin));
 
@@ -6323,7 +6323,7 @@ static Model LoadGLTF(const char *fileName)
             cgltf_node *node = &(data->nodes[i]);
 
             cgltf_mesh *mesh = node->mesh;
-            if (!mesh) continue;
+            if (mesh == NULL) continue;
 
             for (unsigned int p = 0; p < mesh->primitives_count; p++)
             {
@@ -6789,7 +6789,7 @@ static ModelAnimation *LoadModelAnimationsGLTF(const char *fileName, int *animCo
 
                     float time = 0.0f;
                     result = cgltf_accessor_read_float(channel.sampler->input, channel.sampler->input->count - 1, &time, 1);
-                    if (!result)
+                    if (result == 0)
                     {
                         TRACELOG(LOG_WARNING, "MODEL: [%s] Failed to load input time", fileName);
                         continue;
@@ -7004,7 +7004,7 @@ static Model LoadM3D(const char *fileName)
     {
         m3d = m3d_load(fileData, m3d_loaderhook, m3d_freehook, NULL);
 
-        if (!m3d || M3D_ERR_ISFATAL(m3d->errcode))
+        if ((m3d == NULL) || M3D_ERR_ISFATAL(m3d->errcode))
         {
             TRACELOG(LOG_WARNING, "MODEL: [%s] Failed to load M3D data, error code %d", fileName, m3d? m3d->errcode : -2);
             if (m3d) m3d_free(m3d);
@@ -7357,7 +7357,7 @@ static ModelAnimation *LoadModelAnimationsM3D(const char *fileName, int *animCou
     {
         m3d = m3d_load(fileData, m3d_loaderhook, m3d_freehook, NULL);
 
-        if (!m3d || M3D_ERR_ISFATAL(m3d->errcode))
+        if ((m3d == NULL) || M3D_ERR_ISFATAL(m3d->errcode))
         {
             TRACELOG(LOG_WARNING, "MODEL: [%s] Failed to load M3D data, error code %d", fileName, m3d? m3d->errcode : -2);
             UnloadFileData(fileData);

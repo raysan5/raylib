@@ -2204,7 +2204,8 @@ int InitPlatform(void)
     // REF: https://github.com/libsdl-org/SDL/commit/72fc6f86e5d605a3787222bc7dc18c5379047f4a
     const char *enableOSK = SDL_GetHint(SDL_HINT_ENABLE_SCREEN_KEYBOARD);
     if (enableOSK == NULL) SDL_SetHint(SDL_HINT_ENABLE_SCREEN_KEYBOARD, "0");
-    if (!SDL_StartTextInput(platform.window)) TRACELOG(LOG_WARNING, "SDL: Failed to start text input: %s", SDL_GetError());
+    int result = SDL_StartTextInput(platform.window);
+    if (result == 0) TRACELOG(LOG_WARNING, "SDL: Failed to start text input: %s", SDL_GetError());
     if (enableOSK == NULL) SDL_SetHint(SDL_HINT_ENABLE_SCREEN_KEYBOARD, NULL);
 #else
     platform.window = SDL_CreateWindow(CORE.Window.title, SDL_WINDOWPOS_UNDEFINED, SDL_WINDOWPOS_UNDEFINED, CORE.Window.screen.width, CORE.Window.screen.height, flags);
@@ -2237,7 +2238,8 @@ int InitPlatform(void)
         }
 
         // NOTE: The viewport is set up by InitWindow() once rlgl is initialized, with the render size read here
-        if (!UpdateWindowSizeSDL3())
+        bool sizeUpdated = UpdateWindowSizeSDL3();
+        if (!sizeUpdated)
 #endif
         {
             CORE.Window.render.width = CORE.Window.screen.width;

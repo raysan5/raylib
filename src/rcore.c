@@ -2050,7 +2050,7 @@ bool SaveFileData(const char *fileName, const void *data, int dataSize)
     {
         // Check if directory exist and create it if required
         if (!DirectoryExists(GetDirectoryPath(fileName))) MakeDirectory(GetDirectoryPath(fileName));
-        
+
         if (saveFileData != NULL) return saveFileData(fileName, data, dataSize);
 
         FILE *file = fopen(fileName, "wb");
@@ -2194,7 +2194,7 @@ bool SaveFileText(const char *fileName, const char *text)
     {
         // Check if directory exist and create it if required
         if (!DirectoryExists(GetDirectoryPath(fileName))) MakeDirectory(GetDirectoryPath(fileName));
-        
+
         if (saveFileText != NULL) return saveFileText(fileName, text);
 
         FILE *file = fopen(fileName, "wt");
@@ -3671,16 +3671,16 @@ AutomationEventList LoadAutomationEventList(const char *fileName)
         int dataSize = 0;
         unsigned char *fileData = LoadFileData(fileName, &dataSize);
 
-        if ((dataSize > 4) && 
-            (fileData[0] == 'r') && 
-            (fileData[1] == 'A') && 
-            (fileData[2] == 'E') && 
+        if ((dataSize > 4) &&
+            (fileData[0] == 'r') &&
+            (fileData[1] == 'A') &&
+            (fileData[2] == 'E') &&
             (fileData[3] == ' '))
         {
             unsigned char *fileDataPtr = fileData + 4;
             list.count = ((unsigned int *)fileDataPtr)[0];
             fileDataPtr += sizeof(int);
-            
+
             for (int i = 0; i < list.count; i++)
             {
                 memcpy(&list.events[i], fileDataPtr, sizeof(AutomationEvent));
@@ -3700,7 +3700,7 @@ AutomationEventList LoadAutomationEventList(const char *fileName)
             int lineCount = 0;
             char **lines = LoadTextLines(fileText, &lineCount);
             UnloadFileText(fileText);
-            
+
             unsigned int counter = 0;
             char eventDesc[64] = { 0 };
 
@@ -3723,7 +3723,7 @@ AutomationEventList LoadAutomationEventList(const char *fileName)
                     default: break;
                 }
             }
-            
+
             UnloadTextLines(lines, lineCount);
 
             if (counter != list.count)
