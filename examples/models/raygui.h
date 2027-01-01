@@ -287,7 +287,7 @@
 *       0.8 (27-Aug-2015) Initial release. Implemented by Kevin Gato, Daniel Nicolás and Ramon Santamaria
 *
 *   DEPENDENCIES:
-*       raylib 6.1-dev  - Inputs reading (keyboard/mouse), shapes drawing, font loading and text drawing
+*       raylib 6.5  - Inputs reading (keyboard/mouse), shapes drawing, font loading and text drawing
 *
 *   STANDALONE MODE:
 *       By default raygui depends on raylib mostly for the inputs and the drawing functionality but that dependency can be disabled
@@ -1624,7 +1624,9 @@ static Vector3 ConvertRGBtoHSV(Vector3 rgb);                    // Convert color
 
 static void GuiTooltip(Rectangle controlRec);                   // Draw tooltip using control rec position
 static int GuiScrollBar(Rectangle bounds, int value, int minValue, int maxValue); // Scroll bar control, used by GuiScrollPanel()
+#if defined(RAYGUI_FONT_ICONS_BAKING)
 static int GuiFontIconBaking(Image *imFont, Font font, Rectangle *whiteRec); // Update font image atlas to append raygui icons
+#endif
 
 static Color GuiFade(Color color, float alpha); // Fade color by an alpha factor
 
@@ -2699,7 +2701,7 @@ int GuiTextBox(Rectangle bounds, char *text, int textSize, bool editMode)
                     if (pasteLength > 0)
                     {
                         // Move forward data from cursor position
-                        for (int i = textLength + pasteLength; (i > textBoxCursorIndex) && (i < pasteLength); i--) text[i] = text[i - pasteLength];
+                        for (int i = textLength + pasteLength; i >= (textBoxCursorIndex + pasteLength); i--) text[i] = text[i - pasteLength];
 
                         // Paste data in at cursor
                         for (int i = 0; i < pasteLength; i++) text[textBoxCursorIndex + i] = pasteText[i];
@@ -2717,7 +2719,7 @@ int GuiTextBox(Rectangle bounds, char *text, int textSize, bool editMode)
                 // Adding codepoint to text, at current cursor position
 
                 // Move forward data from cursor position
-                for (int i = (textLength + codepointSize); i > textBoxCursorIndex; i--) text[i] = text[i - codepointSize];
+                for (int i = (textLength + codepointSize); i >= (textBoxCursorIndex + codepointSize); i--) text[i] = text[i - codepointSize];
 
                 // Add new codepoint in current cursor position
                 for (int i = 0; i < codepointSize; i++) text[textBoxCursorIndex + i] = charEncoded[i];
@@ -3894,13 +3896,13 @@ int GuiTabBarEx(Rectangle bounds, char **text, int count, int *hscroll, int *act
 
     int tabItemsWidth = GuiGetStyle(TABBAR, TAB_ITEMS_WIDTH);
     Rectangle tabBounds = { bounds.x, bounds.y, (float)tabItemsWidth, bounds.height };
-    
+
     int prevActive = 0;
     if (active != NULL)
     {
         if (*active < 0) *active = 0;
         else if (*active > count - 1) *active = count - 1;
-        
+
         prevActive = *active;
     }
 
@@ -4224,7 +4226,9 @@ int GuiColorPicker(Rectangle bounds, const char *text, Color *color)
     // NOTE: this conversion can cause low hue-resolution, if the r, g and b value are very similar, which causes the hue bar to shift around when only the GuiColorPanel is used
     Vector3 hsv = ConvertRGBtoHSV(RAYGUI_CLITERAL(Vector3){ (*color).r/255.0f, (*color).g/255.0f, (*color).b/255.0f });
 
-    result = GuiColorBarHue(boundsHue, NULL, &hsv.x);
+    // Keep the color panel result, the hue bar only reports its own changes
+    int hueResult = GuiColorBarHue(boundsHue, NULL, &hsv.x);
+    if (result == RESULT_NONE) result = hueResult;
 
     //color.a = (unsigned char)(GuiColorBarAlpha(boundsAlpha, (float)color.a/255.0f)*255.0f);
     Vector3 rgb = ConvertHSVtoRGB(hsv);
@@ -4258,7 +4262,10 @@ int GuiColorPickerHSV(Rectangle bounds, const char *text, Vector3 *colorHsv)
 
     Rectangle boundsHue = { (float)bounds.x + bounds.width + GuiGetStyle(COLORPICKER, HUEBAR_PADDING), (float)bounds.y, (float)GuiGetStyle(COLORPICKER, HUEBAR_WIDTH), (float)bounds.height };
 
-    if (result == RESULT_NONE) result = GuiColorBarHue(boundsHue, NULL, &colorHsv->x);
+    // Always update and draw the hue bar, otherwise it skips a frame and
+    // blinks while the color panel returns RESULT_CHANGED
+    int hueResult = GuiColorBarHue(boundsHue, NULL, &colorHsv->x);
+    if (result == RESULT_NONE) result = hueResult;
 
     return result;
 }
@@ -5353,6 +5360,7 @@ void GuiSetIconScale(int scale)
 {
     if (scale >= 1) guiIconScale = scale;
 }
+#endif      // !RAYGUI_NO_ICONS
 
 // Get text width considering gui style and icon size (if required).
 // For multi-line text (containing '\n'), returns the width of the widest line.
@@ -5379,8 +5387,6 @@ int GuiGetTextWidth(const char *text)
 
     return maxWidth;
 }
-
-#endif      // !RAYGUI_NO_ICONS
 
 //----------------------------------------------------------------------------------
 // Module Internal Functions Definition
@@ -6018,6 +6024,7 @@ static int GuiScrollBar(Rectangle bounds, int value, int minValue, int maxValue)
     return value;
 }
 
+#if defined(RAYGUI_FONT_ICONS_BAKING)
 // Update font image atlas to append raygui icons
 static int GuiFontIconBaking(Image *imFont, Font font, Rectangle *whiteRec)
 {
@@ -6101,6 +6108,7 @@ static int GuiFontIconBaking(Image *imFont, Font font, Rectangle *whiteRec)
 
     return iconOffsetY;
 }
+#endif
 
 // Split controls text into multiple strings
 // NOTE: Re-used by GuiToggleSlider(), GuiComboBox(), GuiDropdownBox(), GuiListView(), GuiMessageBox(), GuiInputBox()
