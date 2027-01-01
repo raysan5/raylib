@@ -749,7 +749,7 @@ unsigned char *ExportImageToMemory(Image image, const char *fileType, int *dataS
             channels = 4;
         }
         
-        fileData = stbi_write_png_to_mem(imCopy.data, imCopy.width*channels, imCopy.width, imCopy.height, channels, &dataSize);
+        fileData = stbi_write_png_to_mem(imCopy.data, imCopy.width*channels, imCopy.width, imCopy.height, channels, dataSize);
         
         if (usingCopy) UnloadImage(imCopy);
     }
