@@ -3993,14 +3993,14 @@ void ImageDrawTriangleGradient(Image *dst, Vector2 v1, Vector2 v2, Vector2 v3, C
                 unsigned char aW3 = (unsigned char)((float)w3*wInvSum);
 
                 // Interpolate the color using the barycentric coordinates
-                Color finalColor = { 0 };
-                finalColor.r = (c1.r*aW1 + c2.r*aW2 + c3.r*aW3)/255;
-                finalColor.g = (c1.g*aW1 + c2.g*aW2 + c3.g*aW3)/255;
-                finalColor.b = (c1.b*aW1 + c2.b*aW2 + c3.b*aW3)/255;
-                finalColor.a = (c1.a*aW1 + c2.a*aW2 + c3.a*aW3)/255;
+                Color color = { 0 };
+                color.r = (c1.r*aW1 + c2.r*aW2 + c3.r*aW3)/255;
+                color.g = (c1.g*aW1 + c2.g*aW2 + c3.g*aW3)/255;
+                color.b = (c1.b*aW1 + c2.b*aW2 + c3.b*aW3)/255;
+                color.a = (c1.a*aW1 + c2.a*aW2 + c3.a*aW3)/255;
 
                 // NOTE: Let pixel drawing manage format conversion
-                ImageDrawPixel(dst, x, y, finalColor);
+                ImageDrawPixel(dst, x, y, color);
             }
 
             // Increment the barycentric coordinates for the next pixel
@@ -4092,33 +4092,34 @@ void ImageDrawRectangleRec(Image *dst, Rectangle rec, Color color)
     // Semi-transparent color, blend every pixel
     if (color.a < 255)
     {
+        // NOTE: Blending is slower
         for (int y = sy; y < (sy + height); y++)
         {
-            for (int x = sx; x < (sx + width); x++) ImageDrawPixel(dst, x, y, color);
+            for (int x = sx; x < (sx + width); x++) 
+                ImageDrawPixel(dst, x, y, color);
+        }
+    }
+    else
+    {
+        // Fast path, avoid blending and set dst pixel to src color
+        int bytesPerPixel = GetPixelDataSize(1, 1, dst->format);
+        int bytesOffset = ((sy*dst->width) + sx)*bytesPerPixel;
+        unsigned char *pSrcPixel = (unsigned char *)dst->data + bytesOffset;
+
+        // Opaque color, fill in first pixel based on image format
+        SetPixelColor(pSrcPixel, color, dst->format);
+
+        // Repeat the first pixel data throughout the row
+        for (int x = 1; x < width; x *= 2)
+        {
+            int pixelsToCopy = MIN(x, width - x);
+            memcpy(pSrcPixel + x*bytesPerPixel, pSrcPixel, pixelsToCopy*bytesPerPixel);
         }
 
-        return;
-    }
-
-    int bytesPerPixel = GetPixelDataSize(1, 1, dst->format);
-    int bytesOffset = ((sy*dst->width) + sx)*bytesPerPixel;
-    unsigned char *pSrcPixel = (unsigned char *)dst->data + bytesOffset;
-
-    // Opaque color, fill in first pixel based on image format
-    SetPixelColor(pSrcPixel, color, dst->format);
-
-    // Repeat the first pixel data throughout the row
-    for (int x = 1; x < width; x *= 2)
-    {
-        int pixelsToCopy = MIN(x, width - x);
-        memcpy(pSrcPixel + x*bytesPerPixel, pSrcPixel, pixelsToCopy*bytesPerPixel);
-    }
-
-    // Repeat the first row data for all other rows
-    int bytesPerRow = bytesPerPixel*width;
-    for (int y = 1; y < height; y++)
-    {
-        memcpy(pSrcPixel + (y*dst->width)*bytesPerPixel, pSrcPixel, bytesPerRow);
+        // Repeat the first row data for all other rows
+        int bytesPerRow = bytesPerPixel*width;
+        for (int y = 1; y < height; y++) 
+            memcpy(pSrcPixel + (y*dst->width)*bytesPerPixel, pSrcPixel, bytesPerRow);
     }
 }
 
@@ -4321,6 +4322,7 @@ void ImageDrawCircleLines(Image *dst, int centerX, int centerY, int radius, Colo
     while (y >= x)
     {
         // NOTE: Let pixel drawing manage format conversion
+        // TODO: Probably all those calls can be optimized into 1
         ImageDrawPixel(dst, centerX + x, centerY + y, color);
         ImageDrawPixel(dst, centerX - x, centerY + y, color);
         ImageDrawPixel(dst, centerX + x, centerY - y, color);
