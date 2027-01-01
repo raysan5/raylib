@@ -1489,8 +1489,10 @@ void PollInputEvents(void)
             glfwGetWindowSize(platform.handle, &width, &height);
             glfwGetCursorPos(platform.handle, &mouseX, &mouseY);
 
+            // NOTE: While another window covers the cursor, GLFW_HOVERED would be called every frame,
+            // checking it every 6 frames reduces that cost and limits the delay to 100 ms at 60 fps
             if ((mouseX >= 0) && (mouseY >= 0) && (mouseX < width) && (mouseY < height) &&
-                glfwGetWindowAttrib(platform.handle, GLFW_HOVERED))
+                ((CORE.Time.frameCounter%6) == 0) && glfwGetWindowAttrib(platform.handle, GLFW_HOVERED))
             {
                 MouseCursorPosCallback(platform.handle, mouseX, mouseY);
                 CORE.Input.Mouse.cursorOnScreen = true;
