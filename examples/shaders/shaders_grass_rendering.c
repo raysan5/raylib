@@ -39,9 +39,9 @@
 #define TUFT_COUNT    500       // Fewer tufts are bigger and easier to see
 #define FIELD_RADIUS  6.0f
 
-static Mesh GenMeshGrass(bool useTufts);
+static Mesh GenMeshGrass(float radius, int bladeCount, int tuftCount, bool useTufts);
 static float GetRandomFloat(float min, float max);
-static Vector3 GetRandomFieldPosition(void);
+static Vector3 GetRandomFieldPosition(float radius);
 
 //------------------------------------------------------------------------------------
 // Program main entry point
@@ -73,8 +73,14 @@ int main(void)
     Vector4 rootColor = ColorNormalize(groundColor);
     SetShaderValue(shader, GetShaderLocation(shader, "rootColor"), &rootColor, SHADER_UNIFORM_VEC4);
 
-    Model tuftedGrass = LoadModelFromMesh(GenMeshGrass(true));
-    Model evenGrass = LoadModelFromMesh(GenMeshGrass(false));
+    // NOTE: Reset the RNG to the same seed before each field, so both get the same
+    // random sequence and the only difference between them is the tufts
+    SetRandomSeed(7);
+    Model tuftedGrass = LoadModelFromMesh(GenMeshGrass(FIELD_RADIUS, BLADE_COUNT, TUFT_COUNT, true));
+
+    SetRandomSeed(7);
+    Model evenGrass = LoadModelFromMesh(GenMeshGrass(FIELD_RADIUS, BLADE_COUNT, TUFT_COUNT, false));
+
     tuftedGrass.materials[0].shader = shader;
     evenGrass.materials[0].shader = shader;
 
@@ -135,42 +141,43 @@ int main(void)
 }
 
 // Generate a round field of grass, one triangle per blade
-static Mesh GenMeshGrass(bool useTufts)
+static Mesh GenMeshGrass(float radius, int bladeCount, int tuftCount, bool useTufts)
 {
-    // Use the same seed for both fields, so tufts are the only difference between them
-    SetRandomSeed(7);
+    Vector3 *tufts = (Vector3 *)MemAlloc(tuftCount*sizeof(Vector3));
+    float *tuftSizes = (float *)MemAlloc(tuftCount*sizeof(float));
 
-    Vector3 tufts[TUFT_COUNT] = { 0 };
-    float tuftSizes[TUFT_COUNT] = { 0 };
-
-    for (int i = 0; i < TUFT_COUNT; i++)
+    // NOTE: Always generate the tufts, so the same seed gives the same blades with or without them
+    for (int i = 0; i < tuftCount; i++)
     {
-        tufts[i] = GetRandomFieldPosition();
+        tufts[i] = GetRandomFieldPosition(radius);
         tuftSizes[i] = GetRandomFloat(0.0f, 1.0f);
     }
 
     Mesh mesh = { 0 };
-    mesh.triangleCount = BLADE_COUNT;
-    mesh.vertexCount = BLADE_COUNT*3;
+    mesh.triangleCount = bladeCount;
+    mesh.vertexCount = bladeCount*3;
     mesh.vertices = (float *)MemAlloc(mesh.vertexCount*3*sizeof(float));
     mesh.normals = (float *)MemAlloc(mesh.vertexCount*3*sizeof(float));
     mesh.texcoords = (float *)MemAlloc(mesh.vertexCount*2*sizeof(float));
     mesh.colors = (unsigned char *)MemAlloc(mesh.vertexCount*4*sizeof(unsigned char));
 
-    for (int i = 0; i < BLADE_COUNT; i++)
+    for (int i = 0; i < bladeCount; i++)
     {
-        Vector3 root = GetRandomFieldPosition();
+        Vector3 root = GetRandomFieldPosition(radius);
         float angle = GetRandomFloat(0.0f, 2.0f*PI);
         float height = GetRandomFloat(0.25f, 0.50f);
         float shade = GetRandomFloat(0.0f, 1.0f);
         Vector3 lean = { GetRandomFloat(-0.1f, 0.1f), 0.0f, GetRandomFloat(-0.1f, 0.1f) };
+
+        // Point normals up like the ground, blades face random directions
+        // and using their real normals would make the light look noisy
         Vector3 normal = { 0.0f, 1.0f, 0.0f };
 
-        if (useTufts)
+        if (useTufts && (tuftCount > 0))
         {
             // Every blade joins its closest tuft which leaves no gaps between tufts
             int closest = 0;
-            for (int j = 1; j < TUFT_COUNT; j++)
+            for (int j = 1; j < tuftCount; j++)
             {
                 if (Vector3DistanceSqr(root, tufts[j]) < Vector3DistanceSqr(root, tufts[closest])) closest = j;
             }
@@ -221,6 +228,9 @@ static Mesh GenMeshGrass(bool useTufts)
 
     UploadMesh(&mesh, false);
 
+    MemFree(tufts);
+    MemFree(tuftSizes);
+
     return mesh;
 }
 
@@ -231,11 +241,11 @@ static float GetRandomFloat(float min, float max)
 }
 
 // Get a random position on the round field
-static Vector3 GetRandomFieldPosition(void)
+static Vector3 GetRandomFieldPosition(float radius)
 {
     // There is more space further from the middle, without
     // the square root blades would crowd together in the center
-    float distance = FIELD_RADIUS*sqrtf(GetRandomFloat(0.0f, 1.0f));
+    float distance = radius*sqrtf(GetRandomFloat(0.0f, 1.0f));
     float angle = GetRandomFloat(0.0f, 2.0f*PI);
 
     return (Vector3){ distance*cosf(angle), 0.0f, distance*sinf(angle) };
