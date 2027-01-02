@@ -664,6 +664,8 @@ void PlayAudioBuffer(AudioBuffer *buffer)
         buffer->playing = true;
         buffer->paused = false;
         buffer->frameCursorPos = 0;
+        buffer->converterResidualCount = 0;
+        ma_data_converter_reset(&buffer->converter); // Discard frames cached from previous playback
         buffer->framesProcessed = 0;
         buffer->isSubBufferProcessed[0] = true;
         buffer->isSubBufferProcessed[1] = true;
@@ -950,27 +952,29 @@ Sound LoadSoundFromWave(Wave wave)
         // To simplify this, the format of each sound needs to be converted to be consistent with
         // the format used to open the playback AUDIO.System.device. It can be done in two ways:
         //
-        //   1) Convert the whole sound in one go at load time (here)
+        //   1) Convert the whole sound in one go at load time
         //   2) Convert the audio data in chunks at mixing time
         //
-        // First option has been selected, format conversion is done on the loading stage
-        // The downside is that it uses more memory if the original sound is u8 or s16
+        // Both options are combined: sample rate is converted here, on the loading stage, but
+        // sample size and channels are kept as provided by the wave and converted when mixing,
+        // it avoids using more memory if the original sound is u8, s16 or mono
         ma_format formatIn = ((wave.sampleSize == 8)? ma_format_u8 : ((wave.sampleSize == 16)? ma_format_s16 : ma_format_f32));
+
         ma_uint32 frameCountIn = wave.frameCount;
 
-        ma_uint32 frameCount = (ma_uint32)ma_convert_frames(NULL, 0, AUDIO_DEVICE_FORMAT, AUDIO_DEVICE_CHANNELS, AUDIO.System.device.sampleRate, NULL, frameCountIn, formatIn, wave.channels, wave.sampleRate);
-        if (frameCount == 0) TRACELOG(LOG_WARNING, "SOUND: Failed to get frame count for format conversion");
+        ma_uint32 frameCount = (ma_uint32)ma_convert_frames(NULL, 0, formatIn, wave.channels, AUDIO.System.device.sampleRate, NULL, frameCountIn, formatIn, wave.channels, wave.sampleRate);
+        if (frameCount == 0) TRACELOG(LOG_WARNING, "SOUND: Failed to get frame count for sample rate conversion");
 
-        AudioBuffer *audioBuffer = LoadAudioBuffer(AUDIO_DEVICE_FORMAT, AUDIO_DEVICE_CHANNELS, AUDIO.System.device.sampleRate, frameCount, AUDIO_BUFFER_USAGE_STATIC);
+        AudioBuffer *audioBuffer = LoadAudioBuffer(formatIn, wave.channels, AUDIO.System.device.sampleRate, frameCount, AUDIO_BUFFER_USAGE_STATIC);
         if (audioBuffer != NULL)
         {
-            frameCount = (ma_uint32)ma_convert_frames(audioBuffer->data, frameCount, AUDIO_DEVICE_FORMAT, AUDIO_DEVICE_CHANNELS, AUDIO.System.device.sampleRate, wave.data, frameCountIn, formatIn, wave.channels, wave.sampleRate);
-            if (frameCount == 0) TRACELOG(LOG_WARNING, "SOUND: Failed format conversion");
+            frameCount = (ma_uint32)ma_convert_frames(audioBuffer->data, frameCount, formatIn, wave.channels, AUDIO.System.device.sampleRate, wave.data, frameCountIn, formatIn, wave.channels, wave.sampleRate);
+            if (frameCount == 0) TRACELOG(LOG_WARNING, "SOUND: Failed sample rate conversion");
 
             sound.frameCount = frameCount;
             sound.stream.sampleRate = AUDIO.System.device.sampleRate;
-            sound.stream.sampleSize = 32;
-            sound.stream.channels = AUDIO_DEVICE_CHANNELS;
+            sound.stream.sampleSize = wave.sampleSize;
+            sound.stream.channels = wave.channels;
             sound.stream.buffer = audioBuffer;
         }
         else TRACELOG(LOG_WARNING, "SOUND: Failed to create buffer");
@@ -987,7 +991,7 @@ Sound LoadSoundAlias(Sound source)
 
     if ((source.stream.buffer != NULL) && (source.stream.buffer->data != NULL))
     {
-        AudioBuffer *audioBuffer = LoadAudioBuffer(AUDIO_DEVICE_FORMAT, AUDIO_DEVICE_CHANNELS, AUDIO.System.device.sampleRate, 0, AUDIO_BUFFER_USAGE_STATIC);
+        AudioBuffer *audioBuffer = LoadAudioBuffer(source.stream.buffer->converter.formatIn, source.stream.channels, source.stream.sampleRate, 0, AUDIO_BUFFER_USAGE_STATIC);
 
         if (audioBuffer != NULL)
         {
@@ -1000,9 +1004,9 @@ Sound LoadSoundAlias(Sound source)
             audioBuffer->pan = 0.0f; // Center
 
             sound.frameCount = source.frameCount;
-            sound.stream.sampleRate = AUDIO.System.device.sampleRate;
-            sound.stream.sampleSize = 32;
-            sound.stream.channels = AUDIO_DEVICE_CHANNELS;
+            sound.stream.sampleRate = source.stream.sampleRate;
+            sound.stream.sampleSize = source.stream.sampleSize;
+            sound.stream.channels = source.stream.channels;
             sound.stream.buffer = audioBuffer;
         }
         else TRACELOG(LOG_WARNING, "SOUND: Failed to create buffer");
@@ -1052,7 +1056,7 @@ void UnloadSoundAlias(Sound alias)
 }
 
 // Update sound buffer with new data
-// PARAMS: [data], format must match sound.stream.sampleSize, default 32 bit float - stereo
+// PARAMS: [data], format must match sound.stream: device sampleRate, sampleSize and channels of the loaded wave
 // PARAMS: [frameCount] must not exceed sound.frameCount
 void UpdateSound(Sound sound, const void *data, int frameCount)
 {
