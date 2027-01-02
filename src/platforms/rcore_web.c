@@ -1683,6 +1683,9 @@ static void MouseButtonCallback(GLFWwindow *window, int button, int action, int 
 // GLFW3: Called on mouse move
 static void MouseMoveCallback(GLFWwindow *window, double x, double y)
 {
+    // NOTE: Cursor enter event is missed if cursor is already over the canvas on init
+    CORE.Input.Mouse.cursorOnScreen = true;
+
     // If the pointer is not locked, follow the position
     if (!CORE.Input.Mouse.cursorLocked)
     {

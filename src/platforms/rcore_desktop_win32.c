@@ -2157,6 +2157,8 @@ void PollInputEvents(void)
         DispatchMessageW(&msg);
     }
 
+    CORE.Input.Mouse.cursorOnScreen = IsCursorInClientArea();
+
     if ((platform.previousRenderWidth != CORE.Window.render.width) || (platform.previousRenderHeight != CORE.Window.render.height))
     {
         SetupViewport(CORE.Window.render.width, CORE.Window.render.height);
