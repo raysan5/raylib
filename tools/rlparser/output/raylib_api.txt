@@ -4689,7 +4689,7 @@ Function 567: IsSoundValid() (1 input parameters)
 Function 568: UpdateSound() (3 input parameters)
   Name: UpdateSound
   Return type: void
-  Description: Update sound buffer with new data (default data format: 32 bit float, stereo)
+  Description: Update sound buffer with new data (data format must match sound.stream)
   Param[1]: sound (type: Sound)
   Param[2]: data (type: const void *)
   Param[3]: frameCount (type: int)

@@ -8280,7 +8280,7 @@ return {
     },
     {
       name = "UpdateSound",
-      description = "Update sound buffer with new data (default data format: 32 bit float, stereo)",
+      description = "Update sound buffer with new data (data format must match sound.stream)",
       returnType = "void",
       params = {
         {type = "Sound", name = "sound"},
