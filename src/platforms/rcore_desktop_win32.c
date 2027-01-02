@@ -2157,7 +2157,6 @@ void PollInputEvents(void)
         DispatchMessageW(&msg);
     }
 
-    // Register if cursor is inside client area
     CORE.Input.Mouse.cursorOnScreen = IsCursorInClientArea();
 
     if ((platform.previousRenderWidth != CORE.Window.render.width) || (platform.previousRenderHeight != CORE.Window.render.height))
