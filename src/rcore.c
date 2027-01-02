@@ -3236,7 +3236,7 @@ unsigned char *DecodeDataBase64(const char *text, int *outputSize)
     // NOTE: Allocated enough size to include padding
     unsigned char *decodedData = (unsigned char *)RL_CALLOC(maxOutputSize, 1);
 
-    int outputCount = 0;
+    unsigned int outputCount = 0;
     for (int i = 0; i < dataSize;)
     {
         // Every 4 sextets must generate 3 octets
